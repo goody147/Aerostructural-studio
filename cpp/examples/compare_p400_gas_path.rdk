@@ -1,0 +1,93 @@
+! compare_p400_gas_path.rdk - thrust and fuel flow of the P400 gas path against the specification sheet.
+!
+! JetCat publishes the thrust, the fuel flow, the air flow and the pressure ratio of the P400-PRO at its maximum speed
+! and at idle. This deck computes both operating points with the engine file p400_inferred.gpe, whose blade rows are
+! inferred, and the line of steady states between them.
+!
+! The air flow and the pressure ratio at the maximum speed are inputs of the design of the engine file and agree for
+! this reason. The thrust and the idle point are results. The thrust at the maximum speed is 7 percent low and the idle
+! fuel flow 12 percent low.
+!
+! run: rotordyn compare_p400_gas_path.rdk
+
+@INFORMATION {
+    @TITLE {"P400 gas path: comparison with the specification sheet"}
+    @TITLE_KO {"P400 가스 경로: 제원표와 비교"}
+    @DESCRIPTION {"Thrust and fuel flow of the micro turbojet at the maximum speed and at idle, against the"
+                  " specification sheet of the JetCat P400-PRO."}
+    @DESCRIPTION_KO {"최대 회전수와 아이들에서 계산한 추력과 연료 유량을 JetCat P400-PRO 제원표와 비교합니다."}
+    @RUN_TIME {1}
+    @INPUT {RPM_FULL} { @LABEL {"Maximum speed"} @LABEL_KO {"최대 회전수"} @UNIT {"rpm"} }
+    @INPUT {FUEL_FULL} { @LABEL {"Fuel flow at the maximum speed"} @LABEL_KO {"최대 회전수의 연료 유량"} @UNIT {"ml/min"} }
+    @INPUT {RPM_IDLE} { @LABEL {"Idle speed"} @LABEL_KO {"아이들 회전수"} @UNIT {"rpm"} }
+}
+@PARAMETERS {
+    @ML_MIN {0.80e-3 / 60}              ! 1 ml/min of a fuel with 0.80 kg/l [kg/s]
+    @RPM_FULL {98000} @FUEL_FULL {1392} @RPM_IDLE {30000}
+}
+@ANALYSIS_DEFINITION {
+    ! maximum speed with the fuel flow of the sheet
+    @ANALYSIS_NAME {FULL} {
+        @ANALYSIS_TYPE {ENGINE_PERFORMANCE} @ENGINE_FILE {p400_inferred.gpe}
+        @SPOOL_SPEEDS {RPM_FULL * RPM} @FUEL_FLOWS {FUEL_FULL * ML_MIN}
+    }
+    ! idle: the fuel flow at which the rotor turns by itself at 30,000 rpm
+    @ANALYSIS_NAME {IDLE} {
+        @ANALYSIS_TYPE {ENGINE_PERFORMANCE} @ENGINE_FILE {p400_inferred.gpe}
+        @SPOOL_SPEEDS {RPM_IDLE * RPM} @BALANCED_SPOOL {1} @CORRECTED_FUEL_FLOW_RANGE {1e-4, 0.02}
+    }
+    ! steady states between the two points
+    @ANALYSIS_NAME {LINE} {
+        @ANALYSIS_TYPE {ENGINE_PERFORMANCE} @ENGINE_FILE {p400_inferred.gpe} @SPOOL_SPEEDS {FREE}
+        @FUEL_FLOWS {1392 * ML_MIN, 1200 * ML_MIN, 1000 * ML_MIN, 850 * ML_MIN, 700 * ML_MIN, 600 * ML_MIN,
+                     500 * ML_MIN, 420 * ML_MIN, 350 * ML_MIN, 300 * ML_MIN, 250 * ML_MIN, 220 * ML_MIN,
+                     200 * ML_MIN, 185 * ML_MIN, 175 * ML_MIN}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {THRUST_MAX} {
+        @FILE_NAME {FULL} @COLUMN {net_thrust} @UNIT {"N"} @REFERENCE {425}
+        @LABEL {"Thrust at 98,000 rpm"} @LABEL_KO {"98,000 rpm 추력"}
+        @SOURCE {"JetCat P400-PRO specification sheet"} @SOURCE_KO {"JetCat P400-PRO 제원표"}
+    }
+    @RESULT_NAME {THRUST_IDLE} {
+        @FILE_NAME {IDLE} @COLUMN {net_thrust} @UNIT {"N"} @REFERENCE {14}
+        @LABEL {"Thrust at idle, 30,000 rpm"} @LABEL_KO {"아이들(30,000 rpm) 추력"}
+        @SOURCE {"JetCat P400-PRO specification sheet"} @SOURCE_KO {"JetCat P400-PRO 제원표"}
+    }
+    @RESULT_NAME {FUEL_IDLE} {
+        @FILE_NAME {IDLE} @COLUMN {fuel_flow} @SCALE {1 / ML_MIN} @UNIT {"ml/min"} @REFERENCE {200}
+        @LABEL {"Fuel flow at idle"} @LABEL_KO {"아이들 연료 유량"}
+        @SOURCE {"JetCat P400-PRO specification sheet"} @SOURCE_KO {"JetCat P400-PRO 제원표"}
+    }
+    @RESULT_NAME {AIR_FLOW} {
+        @FILE_NAME {FULL} @COLUMN {air_flow} @UNIT {"kg/s"} @REFERENCE {0.67}
+        @LABEL {"Air flow at 98,000 rpm (design input)"} @LABEL_KO {"98,000 rpm 공기 유량(설계 입력)"}
+        @SOURCE {"JetCat P400-PRO specification sheet"} @SOURCE_KO {"JetCat P400-PRO 제원표"}
+    }
+    @RESULT_NAME {PRESSURE_RATIO} {
+        @FILE_NAME {FULL} @COLUMN {CMP.pressure_ratio} @UNIT {""} @REFERENCE {3.8}
+        @LABEL {"Pressure ratio at 98,000 rpm (design input)"} @LABEL_KO {"98,000 rpm 압력비(설계 입력)"}
+        @SOURCE {"JetCat P400-PRO specification sheet"} @SOURCE_KO {"JetCat P400-PRO 제원표"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {THRUST} {
+        @FILE_NAME {LINE} @X {speed_1} @X_SCALE {1 / RPM} @X_LABEL {"Speed [rpm]"} @X_LABEL_KO {"회전수 [rpm]"}
+        @TITLE {"Thrust along the line of steady states"} @TITLE_KO {"정상 작동선의 추력"}
+        @Y_LABEL {"Thrust [N]"} @Y_LABEL_KO {"추력 [N]"}
+        @CURVE {net_thrust} {
+            @LABEL {"computed"} @LABEL_KO {"계산"}
+            @POINTS { @X {98000, 30000} @Y {425, 14} @LABEL {"specification sheet"} @LABEL_KO {"제원표"} }
+        }
+    }
+    @GRAPH_NAME {FUEL} {
+        @FILE_NAME {LINE} @X {speed_1} @X_SCALE {1 / RPM} @X_LABEL {"Speed [rpm]"} @X_LABEL_KO {"회전수 [rpm]"}
+        @TITLE {"Fuel flow along the line of steady states"} @TITLE_KO {"정상 작동선의 연료 유량"}
+        @Y_LABEL {"Fuel flow [ml/min]"} @Y_LABEL_KO {"연료 유량 [ml/min]"}
+        @CURVE {fuel_flow} {
+            @SCALE {1 / ML_MIN} @LABEL {"computed"} @LABEL_KO {"계산"}
+            @POINTS { @X {98000, 30000} @Y {1392, 200} @LABEL {"specification sheet"} @LABEL_KO {"제원표"} }
+        }
+    }
+}

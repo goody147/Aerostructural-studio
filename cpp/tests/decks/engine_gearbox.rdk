@@ -1,0 +1,38 @@
+! Gearbox: geared spool (rigid ratio; the spool inertia is reflected to the propeller node), dynamometer load
+! C2 Omega |Omega| on the propeller shaft, fuel cut. Model of part D of tests/t_mb_engine.cpp.
+@INCLUDE {engine_common.rdk}
+@PARAMETERS {
+    @WP0 {W100 / GEAR}                        ! propeller design speed [rad/s]
+}
+@NODE_DEFINITION {
+    @NODE_NAME {PROP} { @POSITION {0, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {PROP} { @NODE_NAME {PROP} @MASS {1} @INERTIA {J_PROP + GEAR * GEAR * J_ROTOR, 1, 1} }
+}
+@ROTARY_LOAD_DEFINITION {
+    @ROTARY_LOAD_NAME {DYNAMOMETER} { @NODES {GROUND, PROP} @AXIS {1, 0, 0} @QUADRATIC_COEFFICIENT {C_DYNO} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, PROP} @AXIS {1, 0, 0} }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {
+        @ENGINE_FILE {../../../gaspath/data/tpe331qp5.gpe}
+        @SPOOL_NAME {SPOOL} { @SPOOL_MODE {GEARED} @NODE_NAME {PROP} @GEAR_RATIO {GEAR} @INERTIA {J_ROTOR} }
+        @FUEL_FLOW {FUEL_CUT}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {DESIGN_SPEED} { @OBJECTS {PROP} @ANGULAR_VELOCITY {WP0, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {PROP} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {PROP} @COMPONENTS {1} }
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+    @SENSOR_NAME {DYNAMOMETER} { @SENSOR_TYPE {SPEED_AND_TORQUE} @OBJECT_NAME {DYNAMOMETER} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {FUEL_CUT} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-4} @FINAL_TIME {3} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {10}
+    }
+}

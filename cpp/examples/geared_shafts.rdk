@@ -1,0 +1,134 @@
+! geared_shafts.rdk - start here for drive trains: a motor drives a load through two shafts and a gear pair.
+!
+! The deck is a template for a drive train of your own. It uses the multibody model: nodes in space, joined by beams
+! (shafts), rigid bodies (wheels), joints (bearings), gear meshes and torques. Units are m, kg, s, N, Pa and rad.
+! The manual is cpp/doc/INPUT.md.
+
+@INFORMATION {                  ! texts and input fields of the start page
+    @TITLE {"Start here: motor, gear pair and load"}
+    @TITLE_KO {"첫 예제: 기어로 연결된 모터와 부하"}
+    @DESCRIPTION {"A motor drives a load through a shaft, a gear pair and a second shaft. The analyses give the"
+                  "torsional frequencies of the drive, and the torques in the shafts after the motor is switched on."}
+    @DESCRIPTION_KO {"모터가 축, 기어, 두 번째 축을 거쳐 부하를 돌린다. 구동계의 비틀림 고유진동수와 모터를 켠 뒤"
+                     "두 축에 걸리는 토크를 구한다."}
+    @RUN_TIME {3}
+    @INPUT {MOTOR_J} { @LABEL {"Inertia of the motor"} @LABEL_KO {"모터 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {LOAD_J}  { @LABEL {"Inertia of the load"} @LABEL_KO {"부하 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {D1}      { @LABEL {"Diameter of the motor shaft"} @LABEL_KO {"모터 축 지름"} @UNIT {"mm"} }
+    @INPUT {L1}      { @LABEL {"Length of the motor shaft"} @LABEL_KO {"모터 축 길이"} @UNIT {"mm"} }
+    @INPUT {D2}      { @LABEL {"Diameter of the load shaft"} @LABEL_KO {"부하 축 지름"} @UNIT {"mm"} }
+    @INPUT {L2}      { @LABEL {"Length of the load shaft"} @LABEL_KO {"부하 축 길이"} @UNIT {"mm"} }
+    @INPUT {Z1}      { @LABEL {"Teeth of the pinion"} @LABEL_KO {"피니언 잇수"} }
+    @INPUT {Z2}      { @LABEL {"Teeth of the gear wheel"} @LABEL_KO {"큰 기어 잇수"} }
+    @INPUT {TORQUE}  { @LABEL {"Torque of the motor"} @LABEL_KO {"모터 토크"} @UNIT {"N m"} }
+    @INPUT {T_END}   { @LABEL {"End time"} @LABEL_KO {"해석 종료 시각"} @UNIT {"s"} }
+}
+
+@PARAMETERS {
+    @MOTOR_J {0.02}             ! [kg m^2]
+    @LOAD_J  {1.5}              ! [kg m^2]
+    @D1      {24}               ! [mm]
+    @L1      {300}              ! [mm]
+    @D2      {38}               ! [mm]
+    @L2      {400}              ! [mm]
+    @Z1      {20}
+    @Z2      {60}
+    @TORQUE  {50}               ! [N m]
+    @T_END   {0.3}              ! [s]
+
+    @MODULE  {4e-3}             ! pitch diameter divided by the number of teeth [m]
+    @WIDTH   {0.03}             ! width of the gears [m]
+    @R1      {MODULE * Z1 / 2}  ! pitch radii [m]
+    @R2      {MODULE * Z2 / 2}
+    @M1      {7850 * PI * R1^2 * WIDTH}       ! masses of the gears as steel disks [kg]
+    @M2      {7850 * PI * R2^2 * WIDTH}
+}
+
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {2.06e11} @POISSON_RATIO {0.3} @DENSITY {7850} }
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {ROUND_1} { @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {D1 / 1000} @STRUCTURAL_DAMPING {2e-5} }
+    @SECTION_NAME {ROUND_2} { @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {D2 / 1000} @STRUCTURAL_DAMPING {2e-5} }
+}
+@NODE_DEFINITION {                                      ! positions x, y, z; the shafts lie along x
+    @NODE_NAME {MOTOR}  { @POSITION {0, 0, 0} }
+    @NODE_NAME {PINION} { @POSITION {L1 / 1000, 0, 0} }
+    @NODE_NAME {WHEEL}  { @POSITION {L1 / 1000, R1 + R2, 0} }
+    @NODE_NAME {LOAD}   { @POSITION {(L1 + L2) / 1000, R1 + R2, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {SHAFT_1} { @NODES {MOTOR, PINION} @NUMBER_OF_ELEMENTS {4} @SECTION_NAME {ROUND_1} }
+    @BEAM_NAME {SHAFT_2} { @NODES {WHEEL, LOAD} @NUMBER_OF_ELEMENTS {4} @SECTION_NAME {ROUND_2} }
+}
+@RIGID_BODY_DEFINITION {                                ! inertias about x, y and z
+    @RIGID_BODY_NAME {MOTOR}  { @NODE_NAME {MOTOR} @MASS {10} @INERTIA {MOTOR_J, MOTOR_J, MOTOR_J} }
+    @RIGID_BODY_NAME {PINION} { @NODE_NAME {PINION} @MASS {M1} @INERTIA {M1 * R1^2 / 2, M1 * R1^2 / 4, M1 * R1^2 / 4} }
+    @RIGID_BODY_NAME {WHEEL}  { @NODE_NAME {WHEEL} @MASS {M2} @INERTIA {M2 * R2^2 / 2, M2 * R2^2 / 4, M2 * R2^2 / 4} }
+    @RIGID_BODY_NAME {LOAD}   { @NODE_NAME {LOAD} @MASS {100} @INERTIA {LOAD_J, LOAD_J, LOAD_J} }
+}
+@JOINT_DEFINITION {                                     ! bearings: only the rotation about x is free
+    @JOINT_NAME {BEARING_1} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, MOTOR} @AXIS {1, 0, 0} }
+    @JOINT_NAME {BEARING_2} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, PINION} @AXIS {1, 0, 0} }
+    @JOINT_NAME {BEARING_3} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, WHEEL} @AXIS {1, 0, 0} }
+    @JOINT_NAME {BEARING_4} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, LOAD} @AXIS {1, 0, 0} }
+}
+@GEAR_DEFINITION {
+    @GEAR_NAME {GEARS} {
+        @NODES {PINION, WHEEL} @BASE_RADII {R1 * cos(20 * DEG), R2 * cos(20 * DEG)} @NUMBER_OF_TEETH {Z1, Z2}
+        @MESH_STIFFNESS {4e8} @MESH_DAMPING {2e3}
+    }
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {MOTOR_TORQUE} { @EXPRESSION {TORQUE * ramp(t, 0.02, 0.001)} }      ! on after 0.02 s
+}
+@ROTARY_LOAD_DEFINITION {
+    @ROTARY_LOAD_NAME {DRIVE} { @NODES {GROUND, MOTOR} @AXIS {1, 0, 0} @TORQUE {MOTOR_TORQUE} }
+}
+
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {SHAFT_1} { @SENSOR_TYPE {SECTION_FORCES} @OBJECT_NAME {SHAFT_1} @ELEMENT {2} @COMPONENTS {4} }
+    @SENSOR_NAME {SHAFT_2} { @SENSOR_TYPE {SECTION_FORCES} @OBJECT_NAME {SHAFT_2} @ELEMENT {2} @COMPONENTS {4} }
+    @SENSOR_NAME {MOTOR}   { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {MOTOR} @COMPONENTS {1} }
+    @SENSOR_NAME {LOAD}    { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {LOAD} @COMPONENTS {1} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {MODES} {                    ! natural frequencies up to 1,000 Hz
+        @ANALYSIS_TYPE {MODES} @LOAD_FACTOR {0} @FREQUENCY_RANGE {0, 2 * PI * 1000} @MODE_SHAPES {2}
+    }
+    @ANALYSIS_NAME {START} {                    ! motor torque switched on, from rest
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-4} @FINAL_TIME {T_END} @INITIAL_STATE {INITIAL_CONDITIONS}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {FREQUENCY_1} {
+        @FILE_NAME {MODES_eigenvalues} @COLUMN {frequency_hz} @RANGE {1, 1} @UNIT {"Hz"}
+        @LABEL {"First torsional frequency"} @LABEL_KO {"1차 비틀림 고유진동수"}
+    }
+    @RESULT_NAME {FREQUENCY_2} {
+        @FILE_NAME {MODES_eigenvalues} @COLUMN {frequency_hz} @RANGE {2, 2} @UNIT {"Hz"}
+        @LABEL {"Second torsional frequency"} @LABEL_KO {"2차 비틀림 고유진동수"}
+    }
+    @RESULT_NAME {TORQUE_1} {
+        @FILE_NAME {START} @COLUMN {SHAFT_1.M1} @VALUE {MINIMUM} @RANGE {0, T_END} @SCALE {-1} @UNIT {"N m"}
+        @LABEL {"Largest torque in the motor shaft"} @LABEL_KO {"모터 축 최대 토크"}
+    }
+    @RESULT_NAME {TORQUE_2} {
+        @FILE_NAME {START} @COLUMN {SHAFT_2.M1} @VALUE {MAXIMUM} @RANGE {0, T_END} @UNIT {"N m"}
+        @LABEL {"Largest torque in the load shaft"} @LABEL_KO {"부하 축 최대 토크"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {TORQUES} {
+        @FILE_NAME {START} @TITLE {"Torques in the shafts"} @TITLE_KO {"두 축의 토크"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {SHAFT_1.M1} { @LABEL {"Motor shaft"} @LABEL_KO {"모터 축"} @SCALE {-1} }
+        @CURVE {SHAFT_2.M1} { @LABEL {"Load shaft"} @LABEL_KO {"부하 축"} }
+    }
+    @GRAPH_NAME {SPEEDS} {
+        @FILE_NAME {START} @TITLE {"Speeds of the motor and the load"} @TITLE_KO {"모터와 부하의 회전수"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {MOTOR.w1} { @LABEL {"Motor"} @LABEL_KO {"모터"} @SCALE {1 / RPM} }
+        @CURVE {LOAD.w1}  { @LABEL {"Load"} @LABEL_KO {"부하"} @SCALE {-1 / RPM} }
+    }
+}

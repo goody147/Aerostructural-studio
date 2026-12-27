@@ -1,0 +1,24 @@
+! Fuel cut from the design point: single spool as an internal state of the engine element (no structural node).
+! Model of part A of tests/t_mb_engine.cpp.
+@INCLUDE {engine_common.rdk}
+@PARAMETERS {
+    @DT    {1e-4}
+    @T_END {15}
+    @EVERY {10}
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {
+        @ENGINE_FILE {../../../gaspath/data/tpe331qp5.gpe}
+        @SPOOL_NAME {SPOOL} { @SPOOL_MODE {INTERNAL} @INERTIA {J_SPOOL} @INITIAL_SPEED {W100} }
+        @FUEL_FLOW {FUEL_CUT}
+        @MACH_NUMBER {0}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {FUEL_CUT} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {DT} @FINAL_TIME {T_END} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {EVERY}
+    }
+}

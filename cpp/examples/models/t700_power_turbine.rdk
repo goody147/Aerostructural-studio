@@ -1,0 +1,43 @@
+! t700_power_turbine.rdk - rotor of the power turbine of a T700-class turboshaft engine.
+!
+! The shaft PT with the two turbine stages. x points aft from the spline end of the shaft. The deck that includes this
+! file defines PT_RATIO, the speed of this rotor relative to the reference speed, and the links to its bearings.
+!
+! Source: NASA CR-159586. The wall of the shaft and the attachment stiffness of the stages are fitted to the first two
+! critical speeds of that report. This is not manufacturer data.
+
+@PARAMETERS {
+    @NP_DESIGN {20900 * RPM}                    ! design speed
+    @K_NO1 {3.96783e7} @K_NO2 {4.4e6} @K_NO5 {7.88e6} @K_NO6 {1.42e7}   ! stiffness of the bearing supports [N/m]
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL_PT} { @YOUNG_MODULUS {2.07e11} @POISSON_RATIO {0.30} @DENSITY {7850} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {PT} {
+        @SPEED_RATIO {PT_RATIO} @ELEMENT_LENGTH {0.01} @SHEAR_COEFFICIENT {COWPER}
+        @SEGMENT { @X {0, 0.965} @OUTER_DIAMETER {0.030297} @INNER_DIAMETER {0.020297} @MATERIAL_NAME {STEEL_PT} }
+    }
+}
+@POINT_BODY_DEFINITION {
+    ! the two stages of the power turbine, joined to the shaft by the links PT_J1 and PT_J2
+    @POINT_BODY_NAME {PT_T1} { @X {0.87884} @SPEED_RATIO {PT_RATIO} @ROLE {ROTOR}
+        @MASS {3.75} @TRANSVERSE_INERTIA {0.0180776} @POLAR_INERTIA {0.0350253} }
+    @POINT_BODY_NAME {PT_T2} { @X {0.9144} @SPEED_RATIO {PT_RATIO} @ROLE {ROTOR}
+        @MASS {4.48} @TRANSVERSE_INERTIA {0.0305059} @POLAR_INERTIA {0.0474536} }
+}
+@DISK_DEFINITION {
+    ! power turbine: output shaft and torque tubes
+    @DISK_NAME {PT_OUT} { @LOCATION {PT, 0} @MASS {0.245} @TRANSVERSE_INERTIA {1e-4} @POLAR_INERTIA {1e-4} }
+    @DISK_NAME {PT_TT1} { @LOCATION {PT, 0.0127} @MASS {0.10} @TRANSVERSE_INERTIA {1e-6} @POLAR_INERTIA {1e-6} }
+    @DISK_NAME {PT_TT2} { @LOCATION {PT, 0.1524} @MASS {0.05} @TRANSVERSE_INERTIA {1e-6} @POLAR_INERTIA {1e-6} }
+    @DISK_NAME {PT_TT3} { @LOCATION {PT, 0.3810} @MASS {0.05} @TRANSVERSE_INERTIA {1e-6} @POLAR_INERTIA {1e-6} }
+    @DISK_NAME {PT_TT4} { @LOCATION {PT, 0.6096} @MASS {0.05} @TRANSVERSE_INERTIA {1e-6} @POLAR_INERTIA {1e-6} }
+    @DISK_NAME {PT_TT5} { @LOCATION {PT, 0.8128} @MASS {0.05} @TRANSVERSE_INERTIA {1e-6} @POLAR_INERTIA {1e-6} }
+    @DISK_NAME {PT_TT6} { @LOCATION {PT, 0.9650} @MASS {0.10} @TRANSVERSE_INERTIA {1e-6} @POLAR_INERTIA {1e-6} }
+}
+@LINK_DEFINITION {
+    ! attachment of the power-turbine stages, fitted to the published critical speeds
+    @LINK_NAME {PT_J1} { @POINT_A {PT, 0.87884} @POINT_B {PT_T1} @STIFFNESS {4.83612e7} @TILT_STIFFNESS {1e8} }
+    @LINK_NAME {PT_J2} { @POINT_A {PT, 0.9144} @POINT_B {PT_T2} @STIFFNESS {4.83612e7} @TILT_STIFFNESS {1e8} }
+}

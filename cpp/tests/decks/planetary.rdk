@@ -1,0 +1,106 @@
+! Simple planetary set (sun 24, three planets 18 on carrier pins, ring 60 fixed; module 2 mm): sun driven at
+! 100 rad/s, carrier loaded by -30 N m. Static load sharing, then 0.4 s of time response from the steady speeds with
+! the carrier torque ramped over 0.05 s. Model of part D of tests/t_mb_gear.cpp.
+@PARAMETERS {
+    @MODULE {0.002}
+    @ZS {24}
+    @ZP {18}
+    @ZR {60}
+    @RS {MODULE * ZS / 2}                     ! pitch radii
+    @RP {MODULE * ZP / 2}
+    @RR {MODULE * ZR / 2}
+    @A  {RS + RP}                             ! planet orbit radius
+    @ALPHA {20 * PI / 180}                    ! pressure angle
+    @CA {cos(ALPHA)}
+    @KM {2e8}                                 ! mesh stiffness [N/m]
+    @CM {500}                                 ! mesh damping [N s/m]
+    @WS {100}                                 ! sun speed [rad/s]
+    @TC {-30}                                 ! carrier torque [N m]
+    @RATIO {ZS / (ZS + ZR)}
+    @WC {WS * RATIO}                          ! carrier speed
+    @WP {WC - ZS / ZP * (WS - WC)}            ! planet speed
+    @M_SUN {7850 * PI * RS * RS * 0.02}       ! steel disks 20 mm thick
+    @J_SUN {0.5 * M_SUN * RS * RS}
+    @M_CAR {7850 * PI * 0.05 * 0.05 * 0.02}
+    @J_CAR {0.5 * M_CAR * 0.05 * 0.05}
+    @M_PL  {7850 * PI * RP * RP * 0.02}
+    @J_PL  {0.5 * M_PL * RP * RP}
+}
+@NODE_DEFINITION {
+    @NODE_NAME {SUN}     { @POSITION {0, 0, 0} }
+    @NODE_NAME {RING}    { @POSITION {0, 0, 0} @FIXED {YES} }
+    @NODE_NAME {CARRIER} { @POSITION {0, 0, 0} }
+    @NODE_NAME {P1} { @POSITION {0, A * cos(2 * PI * 0 / 3), A * sin(2 * PI * 0 / 3)} }
+    @NODE_NAME {P2} { @POSITION {0, A * cos(2 * PI * 1 / 3), A * sin(2 * PI * 1 / 3)} }
+    @NODE_NAME {P3} { @POSITION {0, A * cos(2 * PI * 2 / 3), A * sin(2 * PI * 2 / 3)} }
+}
+@NODE_LOAD_DEFINITION {
+    @NODE_LOAD_NAME {CARRIER_TORQUE} { @NODE_NAME {CARRIER} @MOMENT {TC, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {SUN}     { @NODE_NAME {SUN}     @MASS {M_SUN} @INERTIA {J_SUN, J_SUN / 2, J_SUN / 2} }
+    @RIGID_BODY_NAME {CARRIER} { @NODE_NAME {CARRIER} @MASS {M_CAR} @INERTIA {J_CAR, J_CAR / 2, J_CAR / 2} }
+    @RIGID_BODY_NAME {P1} { @NODE_NAME {P1} @MASS {M_PL} @INERTIA {J_PL, J_PL / 2, J_PL / 2} }
+    @RIGID_BODY_NAME {P2} { @NODE_NAME {P2} @MASS {M_PL} @INERTIA {J_PL, J_PL / 2, J_PL / 2} }
+    @RIGID_BODY_NAME {P3} { @NODE_NAME {P3} @MASS {M_PL} @INERTIA {J_PL, J_PL / 2, J_PL / 2} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {SUN_DRIVE} {
+        @JOINT_TYPE {REVOLUTE} @NODES {GROUND, SUN} @AXIS {1, 0, 0} @PRESCRIBED_ROTATION {WS * t}
+    }
+    @JOINT_NAME {CARRIER_BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, CARRIER} @AXIS {1, 0, 0} }
+    @JOINT_NAME {PIN1} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P1} @AXIS {1, 0, 0} }
+    @JOINT_NAME {PIN2} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P2} @AXIS {1, 0, 0} }
+    @JOINT_NAME {PIN3} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P3} @AXIS {1, 0, 0} }
+}
+@GEAR_DEFINITION {
+    @GEAR_NAME {SUN_P1} {
+        @NODES {SUN, P1} @BASE_RADII {RS * CA, RP * CA} @NUMBER_OF_TEETH {ZS, ZP}
+        @MESH_STIFFNESS {KM} @MESH_DAMPING {CM} @PRESSURE_ANGLE {ALPHA}
+    }
+    @GEAR_NAME {P1_RING} {    ! the planet-ring mesh transmits negative deflection with the sun driving
+        @NODES {P1, RING} @BASE_RADII {RP * CA, RR * CA} @NUMBER_OF_TEETH {ZP, ZR} @INTERNAL {YES} @FLANK {-1}
+        @MESH_STIFFNESS {KM} @MESH_DAMPING {CM} @PRESSURE_ANGLE {ALPHA}
+    }
+    @GEAR_NAME {SUN_P2} {
+        @NODES {SUN, P2} @BASE_RADII {RS * CA, RP * CA} @NUMBER_OF_TEETH {ZS, ZP}
+        @MESH_STIFFNESS {KM} @MESH_DAMPING {CM} @PRESSURE_ANGLE {ALPHA}
+    }
+    @GEAR_NAME {P2_RING} {
+        @NODES {P2, RING} @BASE_RADII {RP * CA, RR * CA} @NUMBER_OF_TEETH {ZP, ZR} @INTERNAL {YES} @FLANK {-1}
+        @MESH_STIFFNESS {KM} @MESH_DAMPING {CM} @PRESSURE_ANGLE {ALPHA}
+    }
+    @GEAR_NAME {SUN_P3} {
+        @NODES {SUN, P3} @BASE_RADII {RS * CA, RP * CA} @NUMBER_OF_TEETH {ZS, ZP}
+        @MESH_STIFFNESS {KM} @MESH_DAMPING {CM} @PRESSURE_ANGLE {ALPHA}
+    }
+    @GEAR_NAME {P3_RING} {
+        @NODES {P3, RING} @BASE_RADII {RP * CA, RR * CA} @NUMBER_OF_TEETH {ZP, ZR} @INTERNAL {YES} @FLANK {-1}
+        @MESH_STIFFNESS {KM} @MESH_DAMPING {CM} @PRESSURE_ANGLE {ALPHA}
+    }
+}
+@INITIAL_MOTION_DEFINITION {   ! steady speeds; the planet centers move with the carrier
+    @INITIAL_MOTION_NAME {SUN}     { @OBJECTS {SUN}     @ANGULAR_VELOCITY {WS, 0, 0} }
+    @INITIAL_MOTION_NAME {CARRIER} { @OBJECTS {CARRIER} @ANGULAR_VELOCITY {WC, 0, 0} }
+    @INITIAL_MOTION_NAME {PLANETS} {
+        @OBJECTS {P1, P2, P3} @ANGULAR_VELOCITY {WP, 0, 0} @ORBIT_ANGULAR_VELOCITY {WC, 0, 0}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {SUN_P1}  { @SENSOR_TYPE {MESH} @OBJECT_NAME {SUN_P1}  @COMPONENTS {5} }
+    @SENSOR_NAME {P1_RING} { @SENSOR_TYPE {MESH} @OBJECT_NAME {P1_RING} @COMPONENTS {5} }
+    @SENSOR_NAME {SUN_P2}  { @SENSOR_TYPE {MESH} @OBJECT_NAME {SUN_P2}  @COMPONENTS {5} }
+    @SENSOR_NAME {P2_RING} { @SENSOR_TYPE {MESH} @OBJECT_NAME {P2_RING} @COMPONENTS {5} }
+    @SENSOR_NAME {SUN_P3}  { @SENSOR_TYPE {MESH} @OBJECT_NAME {SUN_P3}  @COMPONENTS {5} }
+    @SENSOR_NAME {P3_RING} { @SENSOR_TYPE {MESH} @OBJECT_NAME {P3_RING} @COMPONENTS {5} }
+    @SENSOR_NAME {SUN_ANGLE}     { @SENSOR_TYPE {JOINT_ANGLE} @OBJECT_NAME {SUN_DRIVE} }
+    @SENSOR_NAME {CARRIER_ANGLE} { @SENSOR_TYPE {JOINT_ANGLE} @OBJECT_NAME {CARRIER_BEARING} }
+    @SENSOR_NAME {SUN_TORQUE}    { @SENSOR_TYPE {REACTION} @OBJECT_NAME {SUN_DRIVE} @COMPONENTS {4} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {STATIC} { @ANALYSIS_TYPE {STATIC} }
+    @ANALYSIS_NAME {RUN} {
+        @ANALYSIS_TYPE {TIME} @INITIAL_STATE {INITIAL_CONDITIONS}
+        @TIME_STEP {2e-5} @FINAL_TIME {0.4} @SPECTRAL_RADIUS {0.6} @LOAD_FACTOR {min(t / 0.05, 1)} @OUTPUT_EVERY {50}
+    }
+}

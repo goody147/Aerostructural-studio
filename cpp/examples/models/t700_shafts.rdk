@@ -1,0 +1,100 @@
+! t700_shafts.rdk - shaft model (lateral vibration) of a T700-class turboshaft engine.
+!
+! Two rotors, the power turbine PT and the gas generator GG, turn on the bearings No. 1 to No. 6 in the casing CAS,
+! which hangs on six mount links. Four bearings have a squeeze-film damper. The reference speed is that of the gas
+! generator, NG, and the power turbine turns at the ratio of the design speeds. x points aft from the spline end of the
+! power-turbine shaft.
+!
+! Sources: the two rotors have files of their own, which name theirs. The casing, its masses, the mounts and the
+! geometry of the dampers are assumed (README of examples/t700). This is not manufacturer data.
+
+@PARAMETERS { @PT_RATIO {20900 * RPM / (44700 * RPM)} }      ! design speeds of the power turbine and gas generator
+@INCLUDE {t700_power_turbine.rdk}
+@INCLUDE {t700_gas_generator.rdk}
+@PARAMETERS {
+    ! balance quality grade of ISO 1940 [mm/s]; masses of the two rotors [kg]; permitted unbalances [kg m], that of
+    ! the gas generator half at the impeller and half at the turbine
+    @G_GRADE {2.5} @M_GG {21.9} @M_PT {11.89}
+    @U_GG {0.5 * M_GG * G_GRADE * 1e-3 / NG_DESIGN} @U_PT {M_PT * G_GRADE * 1e-3 / NP_DESIGN}
+    ! squeeze-film dampers: oil viscosity (MIL-PRF-23699 at 100 deg C) [Pa s], length of the land [m]; radius and radial
+    ! clearance [m] of the dampers at the bearings No. 2 to No. 5; damping coefficient of a centered pi film [N s/m]
+    @MU {4.65e-3} @L_SFD {0.0127}
+    @R_NO2 {0.030} @R_NO3 {0.035} @R_NO4 {0.040} @R_NO5 {0.040}
+    @C_NO2 {70.296e-6} @C_NO3 {74.199e-6} @C_NO4 {84.798e-6} @C_NO5 {75.868e-6}
+    @D_NO2 {PI * MU * R_NO2 * L_SFD^3 / (2 * C_NO2^3)} @D_NO3 {PI * MU * R_NO3 * L_SFD^3 / (2 * C_NO3^3)}
+    @D_NO4 {PI * MU * R_NO4 * L_SFD^3 / (2 * C_NO4^3)} @D_NO5 {PI * MU * R_NO5 * L_SFD^3 / (2 * C_NO5^3)}
+    ! stiffness [N/m] and damping [N s/m] of one mount link; the damping is an assumption that gives the modes of the
+    ! engine on its mounts 3 to 5 % of the critical damping
+    @K_MOUNT {2e6} @C_MOUNT {1000}
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {IN_RING} { @YOUNG_MODULUS {1.85e11} @POISSON_RATIO {0.29} @DENSITY {1} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {CAS} {
+        @SPEED_RATIO {0} @ELEMENT_LENGTH {0.02} @SHEAR_COEFFICIENT {0.5} @ROLE {CASING}
+        @SEGMENT { @X {-0.13716, 0.50775} @OUTER_DIAMETER {0.260} @INNER_DIAMETER {0.254} @MATERIAL_NAME {TI} }
+        @SEGMENT { @X {0.50775, 0.50825}  @OUTER_DIAMETER {0.360} @INNER_DIAMETER {0.254} @MATERIAL_NAME {IN_RING} }
+        @SEGMENT { @X {0.50825, 1.03124}  @OUTER_DIAMETER {0.360} @INNER_DIAMETER {0.355} @MATERIAL_NAME {INCONEL} }
+    }
+}
+@DISK_DEFINITION {
+    ! casing: front frame, accessory section, compressor casing, midframe, gas-generator and power-turbine nozzles,
+    ! exhaust frame
+    @DISK_NAME {CFF}  { @LOCATION {CAS, 0} @MASS {45} @TRANSVERSE_INERTIA {0.672} @POLAR_INERTIA {1.152} }
+    @DISK_NAME {CAGB} { @LOCATION {CAS, 0.0508} @MASS {35} @TRANSVERSE_INERTIA {0.510417} @POLAR_INERTIA {0.7875} }
+    @DISK_NAME {CCC}  { @LOCATION {CAS, 0.3048} @MASS {12} @TRANSVERSE_INERTIA {0.1264} @POLAR_INERTIA {0.1728} }
+    @DISK_NAME {CMF}  { @LOCATION {CAS, 0.5588} @MASS {22} @TRANSVERSE_INERTIA {0.364833} @POLAR_INERTIA {0.6358} }
+    @DISK_NAME {CGT}  { @LOCATION {CAS, 0.7239} @MASS {12} @TRANSVERSE_INERTIA {0.145} @POLAR_INERTIA {0.27} }
+    @DISK_NAME {CPT}  { @LOCATION {CAS, 0.8636} @MASS {8} @TRANSVERSE_INERTIA {0.122267} @POLAR_INERTIA {0.2312} }
+    @DISK_NAME {CEF}  { @LOCATION {CAS, 0.9779} @MASS {11.4797} @TRANSVERSE_INERTIA {0.179657}
+        @POLAR_INERTIA {0.331763} }
+}
+@LINK_DEFINITION {
+    ! bearings. A bearing with a damper has the damping of a centered film in the linear analyses; the analyses in time
+    ! with nonlinear laws take the film force at the position and velocity of the journal in its clearance
+    @LINK_NAME {NO1} { @POINT_A {PT, 0.03302} @POINT_B {CAS, 0.03302} @STIFFNESS {K_NO1} }
+    @LINK_NAME {NO2} {
+        @POINT_A {PT, 0.10668} @POINT_B {CAS, 0.10668} @STIFFNESS {K_NO2} @DAMPING {D_NO2}
+        @NONLINEAR_LAW { @LAW_TYPE {SQUEEZE_FILM} @CLEARANCE {C_NO2} @RADIUS {R_NO2} @LENGTH {L_SFD} @VISCOSITY {MU}
+                         @CONTACT_STIFFNESS {1e7} @LINEAR_PART { @STIFFNESS {K_NO2} } }
+    }
+    @LINK_NAME {NO3} {
+        @POINT_A {GG, 0.187198} @POINT_B {CAS, 0.187198} @STIFFNESS {K_NO3} @DAMPING {D_NO3}
+        @NONLINEAR_LAW { @LAW_TYPE {SQUEEZE_FILM} @CLEARANCE {C_NO3} @RADIUS {R_NO3} @LENGTH {L_SFD} @VISCOSITY {MU}
+                         @CONTACT_STIFFNESS {1e7} @LINEAR_PART { @STIFFNESS {K_NO3} } }
+    }
+    @LINK_NAME {NO4} {
+        @POINT_A {GG, 0.62143} @POINT_B {CAS, 0.62143} @STIFFNESS {K_NO4} @DAMPING {D_NO4}
+        @NONLINEAR_LAW { @LAW_TYPE {SQUEEZE_FILM} @CLEARANCE {C_NO4} @RADIUS {R_NO4} @LENGTH {L_SFD} @VISCOSITY {MU}
+                         @CONTACT_STIFFNESS {1e7} @LINEAR_PART { @STIFFNESS {K_NO4} } }
+    }
+    @LINK_NAME {NO5} {
+        @POINT_A {PT, 0.85598} @POINT_B {CAS, 0.85598} @STIFFNESS {K_NO5} @DAMPING {D_NO5}
+        @NONLINEAR_LAW { @LAW_TYPE {SQUEEZE_FILM} @CLEARANCE {C_NO5} @RADIUS {R_NO5} @LENGTH {L_SFD} @VISCOSITY {MU}
+                         @CONTACT_STIFFNESS {1e7} @LINEAR_PART { @STIFFNESS {K_NO5} } }
+    }
+    @LINK_NAME {NO6} { @POINT_A {PT, 0.93218} @POINT_B {CAS, 0.93218} @STIFFNESS {K_NO6} }
+    ! mount links in the front plane (two vertical, one lateral) and in the aft plane (one vertical, one lateral);
+    ! stiffness and damping in y (lateral) and z (vertical)
+    @LINK_NAME {FRONT_V1} { @POINT_A {CAS, 0.0381} @POINT_B {GROUND} @STIFFNESS {0, K_MOUNT} @DAMPING {0, C_MOUNT} }
+    @LINK_NAME {FRONT_V2} { @POINT_A {CAS, 0.0381} @POINT_B {GROUND} @STIFFNESS {0, K_MOUNT} @DAMPING {0, C_MOUNT} }
+    @LINK_NAME {FRONT_L}  { @POINT_A {CAS, 0.0381} @POINT_B {GROUND} @STIFFNESS {K_MOUNT, 0} @DAMPING {C_MOUNT, 0} }
+    @LINK_NAME {AFT_V}    { @POINT_A {CAS, 0.9779} @POINT_B {GROUND} @STIFFNESS {0, K_MOUNT} @DAMPING {0, C_MOUNT} }
+    @LINK_NAME {AFT_L}    { @POINT_A {CAS, 0.9779} @POINT_B {GROUND} @STIFFNESS {K_MOUNT, 0} @DAMPING {C_MOUNT, 0} }
+}
+@UNBALANCE_DEFINITION {
+    @UNBALANCE_NAME {gg_imp}    { @LOCATION {GG, 0.478968} @UNBALANCE {U_GG} }
+    @UNBALANCE_NAME {gg_turb}   { @LOCATION {GG, 0.75998} @UNBALANCE {U_GG} }
+    @UNBALANCE_NAME {pt_stage1} { @LOCATION {PT, 0.87884} @UNBALANCE {U_PT} }
+}
+@SENSOR_DEFINITION {
+    ! displacement probes of the two rotors, accelerometers on the casing
+    @SENSOR_NAME {PROX_GG_IMP}  { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {GG, 0.478968} }
+    @SENSOR_NAME {PROX_GG_TURB} { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {GG, 0.75998} }
+    @SENSOR_NAME {PROX_PT_T1}   { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {PT, 0.87884} }
+    @SENSOR_NAME {PROX_PT_OUT}  { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {PT, 0.01} }
+    @SENSOR_NAME {ACC_FRONT}    { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.0381} }
+    @SENSOR_NAME {ACC_MID}      { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.5588} }
+    @SENSOR_NAME {ACC_AFT}      { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.9779} }
+}

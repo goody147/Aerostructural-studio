@@ -1,0 +1,38 @@
+! Compound pendulum on a revolute joint under gravity, released from 2.0 rad (mass center 0.4 m below the pivot when
+! hanging; principal inertia 0.020, 0.010, 0.025 kg m^2 in the hanging position, turned with the body).
+! Large-amplitude period: 4 sqrt(I_O / (m g l)) K(sin(theta0 / 2)).
+@PARAMETERS {
+    @M  {1.5}
+    @L  {0.4}
+    @G  {9.81}
+    @TH {2.0}
+    @JA {0.020}
+    @JB {0.010}
+    @JC {0.025}
+    @PERIOD {1.7716847}                       ! large-amplitude period (sets the time step and the duration)
+}
+@ENVIRONMENT {
+    @GRAVITY {0, -G, 0}
+}
+@NODE_DEFINITION {
+    @NODE_NAME {PIVOT} { @POSITION {0, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {BODY} {
+        @NODE_NAME {PIVOT} @MASS {M} @MASS_CENTER {L * sin(TH), -L * cos(TH), 0}
+        @INERTIA {JA * cos(TH)^2 + JB * sin(TH)^2, JA * sin(TH)^2 + JB * cos(TH)^2, JC, (JA - JB) * sin(TH) * cos(TH), 0, 0}
+    }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {PIVOT} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, PIVOT} @AXIS {0, 0, 1} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ANGLE} { @SENSOR_TYPE {JOINT_ANGLE} @OBJECT_NAME {PIVOT} }
+    @SENSOR_NAME {REACTION} { @SENSOR_TYPE {REACTION} @OBJECT_NAME {PIVOT} }
+    @SENSOR_NAME {ENERGY} { @SENSOR_TYPE {ENERGY} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {SWING} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {PERIOD / 400} @FINAL_TIME {2.3 * PERIOD} @SPECTRAL_RADIUS {1}
+    }
+}

@@ -1,0 +1,547 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 RotorDyn Studio contributors
+# GUI test of the lateral analyses, of the nonlinear run-up and of the converter for supports, run with
+#     freecad.exe test_gui_lateral.FCMacro
+# (1) new_model: a rotor with casing, supports, unbalance, sensor and disk from the commands of the toolbar; the panel
+#     Build model and its input deck;
+# (2) rig: the f404 rig from its sketches; the panels Critical speeds (with Cancel), Unbalance response, Frequency
+#     response and Mode shape run as their buttons do and give the stored values (ref/lateral.json); a click on a root in the Campbell diagram opens its mode shape; exports;
+# (3) converter: the squirrel cage of support 1 by beam theory and by a finite-element run, Cancel, a solid from a STEP
+#     file with the preview of its interfaces, the table of a mesh study, critical speeds with this solid as support 1;
+# (4) run_up: nonlinear run-up and run-down of the rig with a squeeze film damper, its views, the stored result;
+# (5) p400, t700: the commands of the examples, their Campbell diagrams, forces of the P400 and its bending mode;
+# (6) screenshots of the panels, docks and 3-D views; report gui_lateral_report.json; quits.
+# Environment: see guitest.py; RD_GUI_FEM=reference computes the cage with the mesh of ref/cage_h0.95_3_support.json
+# (2 minutes) and compares the matrices; RD_GUI_FEM=study computes the three meshes of the solid, which are otherwise
+# read from ref/gui_mesh_study_support.json (approximately 12 minutes).
+import json
+import os
+import sys
+import time
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+_f = globals().get("__file__") or next((a for a in sys.argv if a.lower().endswith(".fcmacro")), "")
+sys.path.insert(0, os.path.dirname(os.path.abspath(_f)) if _f else os.getcwd())
+import guitest as T  # noqa: E402
+from guitest import check, command_panel, pump, run_panel  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+T.start("lateral")
+from rdgui import commands as C, docks, jobs, locations, objects as OB, overlay, panels, results  # noqa: E402
+
+with open(locations.ref("lateral.json"), encoding="utf-8") as fh:
+    REF = json.load(fh)
+
+
+def rel(a, b):
+    """Largest difference relative to the largest value of b."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    return float(np.abs(a - b).max() / np.abs(b).max()) if a.shape == b.shape else float("inf")
+
+
+def nearest(values, wanted):
+    """Largest relative distance of the wanted values from the nearest of the values."""
+    return max(min(abs(v / w - 1.0) for v in values) for w in wanted) if len(values) else float("inf")
+
+
+def bodies(doc):
+    """Objects with the geometry of the rotor and of the casing and their symbols."""
+    return [o for o in doc.Objects if o.TypeId == "PartDesign::Body" or o.TypeId.startswith("Part::")]
+
+
+def stator(doc):
+    """Objects that hide the rotors: casing, its masses, sensors and mounts."""
+    cas = [o for o in OB.rd_objects(doc, "Casing") if o.Label == "CAS"]
+    return [o for o in doc.Objects if o.Name.startswith("CasingBody") or OB.rd_type(o) == "MountLink"
+            or (OB.rd_type(o) == "Disk" and o.Body in cas) or (OB.rd_type(o) == "Sensor" and o.Target in cas)]
+
+
+# ============================================================================================ (1)
+def new_model():
+    doc = App.newDocument("new_model")
+    Gui.setActiveDocument(doc.Name)
+    C.LAST_ERROR.clear()
+    for c in ("RD_NewRotor", "RD_NewCasing"):
+        Gui.runCommand(c)
+        pump(0.3)
+        Gui.ActiveDocument.resetEdit()                       # the starter sketch opens in the Sketcher
+    Gui.Selection.clearSelection()
+    for c in ("RD_AddBearing", "RD_AddBearing", "RD_AddStrut", "RD_AddMount", "RD_AddUnbalance", "RD_AddSensor",
+              "RD_AddDisk"):
+        Gui.runCommand(c)
+        pump(0.2)
+    doc.recompute()
+    n = {t: len(OB.rd_objects(doc, t)) for t in ("Rotor", "Casing", "BearingSupport", "StrutFrame", "MountLink",
+                                                 "Unbalance", "Sensor", "Disk")}
+    a, b = OB.first_of(doc, "Rotor").Source, OB.first_of(doc, "Casing").Source
+    check("the commands create the objects of a new model", not C.LAST_ERROR and a.Name != b.Name
+          and list(n.values()) == [1, 1, 2, 1, 1, 1, 1, 1], objects=n, error=dict(C.LAST_ERROR))
+    T.view_shot("10_new_model_commands.png", "model made with the commands of the toolbar: starter sketches of rotor "
+                                             "and casing, two bearing supports, a strut frame, a mount, an unbalance, "
+                                             "a sensor and a disk")
+    p = command_panel("RD_Build", "BuildPanel")
+    text = p.text.toPlainText()
+    deck = p.save_deck_dialog(T.OUT + "/new_model.rdk")
+    ok, message = T.program_accepts(deck)
+    check("Build model: summary, overlay and an input deck that the program accepts", p.error is None and "B1" in text
+          and "model" in overlay._OVERLAYS and ok, message=message)
+    T.grab(p.form, "11_build_panel.png", "panel Build model with the summary of the model")
+    # the casing on one mount without tilt stiffness tilts freely: the modes come with a note
+    p = command_panel("RD_ModeShape", "ModeShapePanel")
+    res, _, _ = run_panel(p, "new_model_modes")
+    check("modes of the new model, with a note on the free tilt of its casing", len(res["modes"]) > 6
+          and any("without a restoring force" in v for v in res["notes"]), hz=[m["hz"] for m in res["modes"]][:6],
+          notes=res["notes"])
+    p.reject()
+    T.close(doc)
+
+
+# ============================================================================================ (2)
+def rig():
+    from rdgui import example_f404
+    path = T.OUT + "/f404_3pt.FCStd"
+    doc = example_f404.build_document(path, "f404_3pt")
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    Gui.setActiveDocument(doc.Name)
+    pump(0.5)
+    T.view_shot("01_model_3d.png", "f404 rig from sketches: shaft, casing (transparent), squirrel cages, symbols of "
+                                   "the strut frames and mounts, casing rings, sensors, unbalances")
+    p = command_panel("RD_Build", "BuildPanel")
+    T.expand_tree()
+    T.window_shot("02_tree_taskpanel_model.png", "main window: tree of the document, panel Build model, overlay of the "
+                                                 "analysis model in the 3-D view")
+    T.set_visible(bodies(doc), False)
+    T.view_shot("03_model_overlay.png", "overlay of the analysis model: stations of the shafts, disks, hubs and links")
+    T.set_visible(bodies(doc), True)
+    overlay.clear()
+    ref = REF["f404"]
+    # ---------------------------------------------------------------- critical speeds
+    s = ref["settings"]["campbell"]
+    p = command_panel("RD_Campbell", "CampbellPanel")
+    p.rpm0.setValue(s["rpm0"])
+    p.rpm1.setValue(s["rpm1"])
+    p.step.setValue(2.0)
+    p.fmax.setValue(s["fmax_hz"])
+    T.check_cancel(p, "Critical speeds: Cancel ends the program", after=1.0)
+    p.step.setValue(500.0)
+    p.nmodes.setValue(24)
+    p.pstart.setValue(s["peaks"]["rpm0"])
+    p.pstep.setValue(s["peaks"]["step"])
+    on = p.cb_prefine.isChecked()
+    p.cb_prefine.setChecked(False)                  # the stored critical speeds are speeds of the grid
+    res, gap, bar = run_panel(p, "campbell")
+    xs = [c["rpm"] for c in res["crossings"]]
+    check("Critical speeds: crossings and response peaks against the reference",
+          nearest(xs, ref["campbell"]["crossings"]) < 1e-6
+          and rel(res["critical"]["critical_rpm"], ref["campbell"]["critical"]) < 1e-9, crossings=xs,
+          peaks=res["critical"]["critical_rpm"])
+    check("Critical speeds: the GUI answers during the run and the progress bar moves", gap < 0.5 and bar == sorted(bar)
+          and any(0 < v < 1000 for v in bar), largest_gap_s=gap, bar=bar[:20])
+    p.cb_prefine.setChecked(True)
+    fine = run_panel(p, "campbell_refined")[0]["critical"]["critical_rpm"]
+    near = [min(abs(a - b) for b in fine) for a in ref["campbell"]["critical"]]
+    # a critical speed is the median of the peaks of the outputs, which the refinement can move by more than a step
+    check("Critical speeds: refined peaks are the default and lie next to the speeds of the grid", on and fine
+          != ref["campbell"]["critical"] and max(near) <= 2.0 * s["peaks"]["step"], refined=fine, distance=near)
+    d = T.dock_of(p)
+    T.grab(d, "04_campbell_dock.png", "dock: branches of forward and backward whirl, 1x line, crossings and critical "
+                                      "speeds from the peaks of the response")
+    p.min_fwd.setValue(0.45)
+    more = [c["rpm"] for c in run_panel(p, "campbell_planar")[0]["crossings"]]
+    check("Critical speeds: the limit of the forward fraction reaches the analysis", len(more) >= len(xs)
+          and nearest(more, xs) < 1e-9, crossings=[len(xs), len(more)])
+    # ---------------------------------------------------------------- click on a root, mode shape
+    from matplotlib.backend_bases import MouseEvent
+    row = min((r for r in res["rows"] if r["rpm"] == 6000.0 and r["fwd_frac"] > 0.6), key=lambda r: r["hz"])
+    x, y = d.fig.axes[0].transData.transform((row["rpm"], row["hz"]))
+    d.canvas.callbacks.process("button_press_event", MouseEvent("button_press_event", d.canvas, x, y, 1))
+    pump(0.6)
+    d.setFloating(False)
+    p = panels.active()
+    opened = type(p).__name__ == "ModeShapePanel" and p.rpm.value() == 6000.0
+    p.nmodes.setValue(ref["settings"]["modes"]["nmodes"])
+    m = run_panel(p, "modes")[0]["modes"]
+    k = p.table.selectionModel().selectedRows()[0].row()
+    check("a click on a root of the Campbell diagram opens its mode shape", opened and abs(m[k]["hz"] / row["hz"] - 1)
+          < 1e-7, root_hz=row["hz"], mode_hz=m[k]["hz"], panel=type(p).__name__)
+    q = ref["modes"]
+    n = len(q["hz"])
+    check("Mode shape: frequencies and forward fractions against the reference", rel([v["hz"] for v in m[:n]], q["hz"])
+          < 1e-7 and rel([v["fwd_frac"] for v in m[:n]], q["forward"]) < 1e-6, hz=[v["hz"] for v in m[:n]])
+    a = p.phase_sl.value()
+    pump(1.0)
+    moved = p.phase_sl.value() != a and p.btn_play.isChecked()
+    p.btn_play.setChecked(False)
+    p.table.selectRow(2)
+    pump(0.2)
+    check("Mode shape: animation, choice of another mode, amplitude", moved and "mode 3:" in p.status.text()
+          and p.ov is not None and p.ov.sg is not None, status=p.status.text())
+    p.scale.setValue(90)
+    p.phase_sl.setValue(60)
+    T.set_visible(bodies(doc), False)
+    T.view_shot("07_mode_shape.png", "mode shape: deflected rotor, casing and hubs colored by the amplitude, orbits",
+                view="viewFront")
+    Gui.activeDocument().activeView().viewIsometric()
+    Gui.SendMsgToActiveView("ViewFit")
+    T.window_shot("07b_mode_window.png", "main window with the panel Mode shape")
+    p.reject()
+    T.set_visible(bodies(doc), True)
+    check("Mode shape: the overlay disappears with the panel", p.ov is None and "mode" not in overlay._OVERLAYS)
+    # ---------------------------------------------------------------- unbalance response
+    s, u = ref["settings"]["unbalance"], ref["unbalance"]
+    p = command_panel("RD_Unbalance", "UnbalancePanel")
+    p.rpm0.setValue(s["rpm0"])
+    p.rpm1.setValue(s["rpm1"])
+    p.step.setValue(30.0)
+    p.cb_mom.setChecked(True)
+    res, _, _ = run_panel(p, "unbalance")
+    at = [int(np.argmin(np.abs(np.asarray(res["rpm"]) - v))) for v in u["rpm"]]
+    err = {"%s|%s" % (c, o): rel(np.asarray(res["cases"][c][o]["amp"])[at], v)
+           for c, x in u["amplitude"].items() for o, v in x.items()}
+    check("Unbalance response: forces, moments, orbits and sensors against the reference", max(err.values()) < 1e-6,
+          curves=len(err), largest=max(err.values()))
+    d = T.dock_of(p)
+    drawn = {}
+    for case in res["cases"]:
+        for g, _ in docks.GROUPS:
+            d.select(case, g)
+            drawn["%s, %s" % (case, g)] = len(d.fig.axes[0].lines)
+    check("Unbalance response: every group of outputs is drawn", min(drawn.values()) > 0, curves=drawn)
+    d.select("fan", "Bearing loads")
+    T.grab(d, "05_unbalance_dock.png", "dock: forces of the bearing supports, unbalance on the disk FAN1")
+    sizes, lines = T.export_all(d, "unbalance")
+    check("Unbalance response: exports", min(sizes.values()) > 1000 and len(lines) == 1 + len(res["rpm"]), sizes=sizes)
+    d.setFloating(False)
+    p.comp.setCurrentText("y")
+    p.step.setValue(1080.0)
+    p.cb_refine.setChecked(False)                   # the same speeds for the cases alone and together
+    one = run_panel(p, "unbalance_y")[0]["cases"]
+    p.cb_together.setChecked(True)
+    both = run_panel(p, "unbalance_together")[0]["cases"]
+    z = lambda c, o: np.asarray(c[o]["amp"]) * np.exp(1j * np.radians(c[o]["phase_deg"]))   # noqa: E731
+    err = {o: float(np.abs(z(one["fan"], o) + z(one["lpt"], o) - z(both["fan+lpt"], o)).max()
+                    / np.abs(z(both["fan+lpt"], o)).max()) for o in both["fan+lpt"]}
+    check("Unbalance response: cases together = sum of the cases with their phases", list(both) == ["fan+lpt"]
+          and max(err.values()) < 1e-9, largest=max(err.values()), curves=len(err))
+    # ---------------------------------------------------------------- frequency response
+    s, u = ref["settings"]["frf"], ref["frf"]
+    p = command_panel("RD_FRF", "FrfPanel")
+    p.body.setCurrentText(s["at"]["body"])
+    p.x.setValue(1000.0 * s["at"]["x"])
+    p.dir.setCurrentText(s["direction"])
+    p.rpm.setValue(s["rpm"])
+    p.f0.setValue(s["f0"])
+    p.f1.setValue(s["f1"])
+    p.n.setValue(s["n"])
+    p.stations.setText("ROT@40; ROT@820; CAS@300; H2")
+    p.cb_links.setChecked(True)
+    res, _, _ = run_panel(p, "frf")
+    err = {o: rel(np.asarray(res["outputs"][o.replace("@0.04", "@40")]["amp"])[u["points"]], v)
+           for o, v in u["amplitude"].items()}
+    check("Frequency response: stations, sensors and forces against the reference", max(err.values()) < 1e-6
+          and {"X:ROT@820", "X:CAS@300", "X:H2"} <= set(res["outputs"]), curves=len(err), largest=max(err.values()))
+    d = T.dock_of(p)
+    drawn = {}
+    for g in ("Sensors", "Link forces", "All", "Stations"):
+        d.group.setCurrentText(g)
+        drawn[g] = len(d.fig.axes[0].lines)
+    check("Frequency response: every group of outputs is drawn", min(drawn.values()) > 0
+          and drawn["All"] == len(res["outputs"]), curves=drawn)
+    T.grab(d, "06_frf_dock.png", "dock: response to a unit force at x = 40 mm of the rotor, 6,000 rpm")
+    p.spacing.setCurrentText("log")
+    p.n.setValue(40)
+    f = np.asarray(run_panel(p, "frf_log")[0]["freq_hz"])
+    check("Frequency response: logarithmic spacing", len(f) == 40 and np.ptp(np.diff(np.log(f))) < 1e-9
+          and abs(f[-1] / s["f1"] - 1) < 1e-12, first=f[:3], last=f[-1])
+    d.setFloating(False)
+    doc.save()
+    T.close(doc)
+
+
+# ============================================================================================ (3)
+def converter():
+    from rdgui import example_f404
+    path = T.OUT + "/f404_cage.FCStd"
+    T.hide_docks()
+    doc = example_f404.build_document(path, "f404_cage")
+    pump(0.3)
+    b1 = doc.getObject("BearingSupport")
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(b1)
+    p = command_panel("RD_Convert", "ConvertPanel")
+    p.workdir_base = T.OUT
+    run_panel(p, "cage_beams")
+    d = json.loads(b1.AnalyticJSON)
+    k = d["link"]["rigid_rings_euler_bernoulli"]["k"][0][0]
+    check("converter: beam theory of the cage gives the stiffness of the design, 1 MN/m, and the closed form",
+          p.obj is b1 and abs(k / 1e6 - 1) < 1e-4 and abs(k / d["analytic_scalars"]["k_closed_form_eb"] - 1) < 1e-9,
+          stiffness=k, rib_length_mm=str(b1.Cage_RibLength))
+    # ---------------------------------------------------------------- finite elements
+    with open(locations.ref("cage_h0.95_3_support.json"), encoding="utf-8") as fh:
+        ref = json.load(fh)
+    b1.Cage_RibLength = 32.0
+    doc.recompute()
+    full = os.environ.get("RD_GUI_FEM") == "reference"
+    p.h_max.setValue(3.0 if full else 5.0)
+    p.h_reg.setValue(0.95 if full else 1.5)
+    p.cb_dist.setChecked(False)
+    p.cb_mass.setChecked(True)
+    p.cb_study.setChecked(False)
+    exe = ("freecadcmd.exe", "ccx.exe")
+    other = [T.programs(e) for e in exe]
+    p.run_fem()
+    t = time.time()
+    while not T.programs(exe[1]) - other[1] and not p.done and time.time() - t < 120:
+        pump(0.05)
+    own = [T.programs(e) - n for e, n in zip(exe, other)]
+    p.cancel()
+    t = time.time()
+    while not p.done and time.time() - t < 30:
+        pump(0.05)
+    pump(0.5)
+    left = [T.still_run(e, n) for e, n in zip(exe, own)]
+    check("converter: Cancel ends the process of the converter and CalculiX", p.error == "cancelled"
+          and [len(n) for n in own] == [1, 1] and not any(left), processes=[sorted(n) for n in own],
+          left=[sorted(n) for n in left])
+    t = time.time()
+    p.run_fem()
+    p.wait(1800)
+    T.REP["timings"]["cage_fem"] = time.time() - t
+    if p.error:
+        raise RuntimeError("FEM conversion failed: " + p.error)
+    fem = json.loads(b1.FemJSON)
+    A, B = np.asarray(fem["K"]["rigid"]), np.asarray(ref["K"]["rigid"])
+    err = float(np.abs(A - B).max() / np.abs(B).max())
+    ratio = fem["link"]["rigid"]["k"][0][0] / ref["link"]["rigid"]["k"][0][0]
+    check("converter: finite elements of the cage against the stored result%s" % (" of the same mesh" if full else ""),
+          (err < 1e-6 and fem["mesh"]["nodes"] == ref["mesh"]["nodes"]) if full else abs(ratio - 1) < 0.02,
+          stiffness_ratio=ratio, matrix=err, nodes=[fem["mesh"]["nodes"], ref["mesh"]["nodes"]])
+    mc = fem["mass_condensed"]
+    check("converter: condensed mass, between a third of the mass of the cage and this mass",
+          fem["mass"]["m_kg"] / 3 < mc["m_inner"] < fem["mass"]["m_kg"], condensed=mc["m_inner"],
+          mass=fem["mass"]["m_kg"])
+    T.expand_tree()
+    T.window_shot("08_convert_panel.png", "panel Convert to equivalent model: cage of support 1 by beam theory and by "
+                                          "finite elements beside the direct stiffness")
+    T.set_visible(bodies(doc), False)
+    T.set_visible([b1], True)
+    Gui.Selection.clearSelection()
+    T.view_shot("09_cage_closeup.png", "squirrel cage of support 1 (12 ribs)")
+    p.reject()
+    # ---------------------------------------------------------------- solid of a STEP file
+    step = locations.test_model("user_solids/cage_fillet_r0.5.step")
+    C.import_support_step(doc, step, target=b1)
+    pump(0.5)
+    p = panels.active()
+    p.sel_in.mode.setCurrentText("Cylinder")
+    for w, v in ((p.sel_in.r, 21.0), (p.sel_in.x0, 34.0), (p.sel_in.x1, 46.0), (p.sel_out.px, 84.0), (p.rx0, 46.0),
+                 (p.rx1, 78.0)):
+        w.setValue(v)
+    p.sel_out.mode.setCurrentText("Plane at x")
+    p.cb_region.setCurrentText("Slab x")
+    f = p.preview()
+    with open(locations.ref("gui_mesh_study_support.json"), encoding="utf-8") as fh:
+        study = json.load(fh)
+    check("solid of a STEP file as support 1: the selectors find the faces of the stored study", bool(f)
+          and b1.SupportType == "User solid" and f["inner"] == study["interfaces"]["inner"]["faces"]
+          and f["outer"] == study["interfaces"]["outer"]["faces"] and len(f["region"]) > 50,
+          inner=f and f["inner"], outer=f and f["outer"], region=len(f["region"]) if f else None)
+    Gui.Selection.addSelection(b1)
+    Gui.SendMsgToActiveView("ViewSelection")
+    Gui.Selection.clearSelection()
+    T.view_shot("12_face_highlight.png", "interfaces of the solid: bore of the inner ring (red), back face of the "
+                                         "flange (blue), faces in the refined region (yellow)", view=None)
+    if os.environ.get("RD_GUI_FEM") == "study":
+        p.h_max.setValue(3.0)
+        p.h_reg.setValue(1.6)
+        p.cb_dist.setChecked(False)
+        p.cb_mass.setChecked(True)
+        p.cb_study.setChecked(True)
+        t = time.time()
+        p.run_fem()
+        p.wait(5400)
+        T.REP["timings"]["solid_study"] = time.time() - t
+        if p.error:
+            raise RuntimeError("mesh study failed: " + p.error)
+        new = json.loads(b1.FemJSON)
+        A, B = np.asarray(new["K"]["rigid"]), np.asarray(study["K"]["rigid"])
+        e, rows = float(np.abs(A - B).max() / np.abs(B).max()), new["mesh_study"]["rows"]
+        check("converter: mesh study of the solid against the stored result", e < 1e-6, matrix=e,
+              stiffness_ratio=float(A[1, 1] / B[1, 1]), nodes=[r["nodes"] for r in rows], kyy=[r["kyy"] for r in rows])
+    else:                                                    # the stored result goes the way of a run
+        p.t0 = time.time()
+        p._ok_fem(study)
+    check("converter: table of a mesh study with its extrapolated value", p.study.rowCount() == 3
+          and "Richardson-type estimate" in p.study_lab.text(), text=p.study_lab.text())
+    T.grab(p.form, "13b_convert_panel_form.png", "panel Convert to equivalent model: selectors of the interfaces, "
+                                                 "options of the finite elements, tables of the results and of the "
+                                                 "mesh study")
+    p.reject()
+    T.set_visible(bodies(doc), True)
+    b1.StiffnessSource, b1.UseConvertedTilt = "FEM", True
+    b1.ConvertedLinkModel, b1.SupportMass = "4x4 at reference point", "condensed"
+    doc.recompute()
+    p = panels.show(panels.CampbellPanel(doc))
+    p.rpm1.setValue(12000.0)
+    p.step.setValue(1000.0)
+    p.cb_cross.setChecked(False)
+    p.pstart.setValue(200.0)
+    p.pstep.setValue(10.0)
+    p.cb_prefine.setChecked(False)
+    p.comp.setCurrentText("y")
+    res, _, _ = run_panel(p, "campbell_solid")
+    rpm = res["critical"]["critical_rpm"]
+    check("critical speeds with this solid as support 1 (full matrix, condensed mass) against the reference",
+          rpm == REF["user_solid"]["critical_rpm"], rpm=rpm, reference=REF["user_solid"]["critical_rpm"])
+    doc.save()
+    T.close(doc)
+    doc = App.openDocument(path)
+    pump(0.4)
+    b1, back = doc.getObject("BearingSupport"), results.stored_result(doc, "CampbellResult")
+    check("result, matrices and mesh study in the document after opening it again", back["critical"]["critical_rpm"]
+          == rpm and len(json.loads(b1.MeshStudyJSON)["rows"]) == 3 and b1.StiffnessSource == "FEM")
+    T.close(doc)
+
+
+# ============================================================================================ (4)
+def run_up():
+    src = locations.test_model("f404_3pt_sfd/f404_3pt_sfd.FCStd")
+    doc = App.openDocument(src, True)
+    pump(0.5)
+    path = T.save_as(doc, "f404_sfd.FCStd")
+    p = command_panel("RD_Nonlinear", "NonlinearPanel")
+    p.case.setCurrentText("lpt3")
+    p.cb_down.setChecked(True)
+    p.orbits.setText("2000 4900 9000")
+    check("Nonlinear run-up: the panel describes the nonlinear support", "<b>B3</b>" in p.links_info.text()
+          and p.case.currentText() == "lpt3" and p.rpm1.value() == 12000.0, text=p.links_info.text())
+    T.grab(p.form, "nl_01_panel.png", "panel Nonlinear run-up, f404 rig with a squeeze film damper without cage at "
+                                      "support 3")
+    res, gap, bar = run_panel(p, "run_up_and_down", shot="nl_02_panel_running.png")
+    sc = {k: v["scalars"] for k, v in res["runs"].items()}
+    check("Nonlinear run-up: both runs complete, energy balance", list(sc) == ["up", "down"]
+          and all(v["nfail"] == 0 and v["energy_residual_rel"] < 1e-6 for v in sc.values()),
+          energy={k: v["energy_residual_rel"] for k, v in sc.items()}, steps={k: v["nsamples"] for k, v in sc.items()})
+    check("Nonlinear run-up: the GUI answers during the run and the progress bar moves", gap < 0.5
+          and bar == sorted(bar) and any(0 < v < 1000 for v in bar), largest_gap_s=gap, bar=bar[:20])
+    d = T.dock_of(p)
+    empty, seen = [], {}
+    for v in docks.NL_VIEWS:
+        d.select(v)
+        seen[v] = [d.chan.itemText(i) for i in range(d.chan.count())]
+        for c in seen[v]:
+            d.select(v, c)
+            if not d.fig.axes[0].lines:
+                empty.append("%s, %s" % (v, c))
+    check("Nonlinear run-up: every channel of every view has a curve", not empty and min(map(len, seen.values())) > 0,
+          empty=empty, channels={k: len(v) for k, v in seen.items()})
+    for v, c, name in (("eccentricity range", "all", "nl_03_eccentricity.png"),
+                       ("journal orbit", "B3 @ 4900 rpm", "nl_04_orbit_4900.png"),
+                       ("1x tracking", "frames", "nl_05_forces_1x.png"),
+                       ("run-up vs run-down", "link:S3", "nl_08_updown_S3.png"),
+                       ("time history", "eps:B3", "nl_09_history.png")):
+        d.select(v, c)
+        T.grab(d, name, "dock: %s, %s" % (v, c))
+    sizes, lines = T.export_all(d, "nonlinear_runup")
+    n = len(res["runs"]["up"]["curves"]["rpm_mid"])
+    check("Nonlinear run-up: exports", min(sizes.values()) > 1000 and len(lines) == 1 + n, sizes=sizes, bins=n)
+    d.setFloating(False)
+    want = json.loads(json.dumps(jobs._jsonable(res["static"])))
+    doc.save()
+    T.close(doc)
+    doc = App.openDocument(path)
+    pump(0.4)
+    back = results.stored_result(doc, "NonlinearResult")
+    p = panels.show(panels.NonlinearPanel(doc))
+    pump(0.4)
+    shown = p.show_stored()
+    s = p.settings()
+    check("Nonlinear run-up: result and settings in the document after opening it again", back["static"] == want
+          and shown is not None and s["case"] == "lpt3" and s["rundown"] and s["orbit_rpm"] == [2000.0, 4900.0, 9000.0],
+          text=p.text.toPlainText().splitlines()[:3])
+    T.grab(p.form, "nl_10_panel_done.png", "panel with the summary of the stored result")
+    T.close(doc)
+
+
+# ============================================================================================ (5)
+def p400():
+    Gui.runCommand("RD_ExampleP400")
+    pump(1.0)
+    doc = App.ActiveDocument
+    T.save_as(doc, "p400_gui.FCStd")
+    T.view_shot("eng_01_p400_3d.png", "P400 example: casing (transparent), rotor with impeller and turbine, shaft "
+                                      "tunnel, bearings, clamp band")
+    T.set_visible(stator(doc), False)
+    T.view_shot("eng_01b_p400_rotor.png", "P400 example without the casing: rotor, bearings, shaft tunnel")
+    T.set_visible(stator(doc), True)
+    p = command_panel("RD_Campbell", "CampbellPanel")
+    for w, v in ((p.rpm0, 0), (p.rpm1, 110000), (p.step, 5000), (p.nmodes, 30), (p.fmax, 2000), (p.pstart, 1000),
+                 (p.pstep, 250)):
+        w.setValue(v)
+    res, _, _ = run_panel(p, "p400_campbell")
+    xs = [c["rpm"] for c in res["crossings"]]
+    check("P400: crossings of the 1x line against the reference",
+          nearest(xs, REF["p400"]["campbell"]["crossings"]) < 1e-6, rpm=xs)
+    d = T.dock_of(p)
+    T.grab(d, "eng_04_p400_campbell.png", "dock: Campbell diagram of the P400 example")
+    d.setFloating(False)
+    p = command_panel("RD_Unbalance", "UnbalancePanel")
+    for w, v in ((p.rpm0, 1000), (p.rpm1, 100000), (p.step, 250)):
+        w.setValue(v)
+    run_panel(p, "p400_unbalance")
+    d = T.dock_of(p)
+    d.select("static", "Mount loads")
+    T.grab(d, "eng_05_p400_unbalance.png", "dock: force of the clamp band, static unbalance of G2.5")
+    d.setFloating(False)
+    top, clear = p.result["max"]["static"]["F:MNT"], "Warning" not in p.status.text()
+    p.cb_refine.setChecked(False)
+    low = run_panel(p, "p400_unbalance_grid")[0]["max"]["static"]["F:MNT"]
+    check("P400: the panel gives the refined peak, and on the grid alone the warning of the program", clear
+          and top > 1.2 * low and "the peak near" in p.status.text() and "refine peaks" in p.status.text(),
+          refined_N=top, grid_N=low, text=p.status.text())
+    bend = max(c["rpm"] for c in res["crossings"])
+    hz = max(c["hz"] for c in res["crossings"])
+    p = panels.show(panels.ModeShapePanel(doc, rpm=bend, hz=hz))
+    run_panel(p, "p400_modes")
+    m = p.result["modes"][p.table.selectionModel().selectedRows()[0].row()]
+    check("P400: first forward bending mode of the rotor at its critical speed", abs(m["hz"] / hz - 1) < 1e-6
+          and m["kin_role"]["rotor"] > 0.5, rpm=bend, hz=m["hz"], share_of_the_rotor=m["kin_role"]["rotor"])
+    p.btn_play.setChecked(False)
+    p.phase_sl.setValue(60)
+    T.set_visible(bodies(doc) + stator(doc), False)
+    T.view_shot("eng_06_p400_bending_mode.png", "P400 example: first forward bending mode of the rotor",
+                view="viewFront")
+    T.close(doc)
+
+
+def t700():
+    from rdgui import example_engines as EX
+    Gui.runCommand("RD_ExampleT700")
+    pump(1.0)
+    doc = App.ActiveDocument
+    T.save_as(doc, "t700_gui.FCStd")
+    T.view_shot("eng_07_t700_3d.png", "T700 example: gas-generator rotor, power-turbine shaft inside it, bearings 1 to "
+                                      "6, casing (transparent), mounts")
+    T.set_visible(stator(doc), False)
+    T.view_shot("eng_07b_t700_rotors.png", "T700 example without the casing: both rotors, their stages and bearings")
+    T.set_visible(stator(doc), True)
+    p = command_panel("RD_Campbell", "CampbellPanel")
+    for w, v in ((p.rpm0, 0), (p.rpm1, 0.75 * EX.NG_DES), (p.step, 0.025 * EX.NG_DES), (p.nmodes, 60), (p.fmax, 900),
+                 (p.pstart, 1000), (p.pstep, 50)):
+        w.setValue(v)
+    res, _, _ = run_panel(p, "t700_campbell")
+    xs = [c["rpm"] for c in res["crossings"]]
+    check("T700: crossings of the 1x line of the gas generator against the reference",
+          nearest(xs, REF["t700"]["campbell"]["crossings"]) < 1e-6, rpm=xs)
+    d = T.dock_of(p)
+    T.grab(d, "eng_10_t700_campbell.png", "dock: Campbell diagram of the T700 example over the speed of the gas "
+                                          "generator")
+    d.setFloating(False)
+    T.close(doc)
+
+
+T.finish((new_model, rig, converter, run_up, p400, t700))

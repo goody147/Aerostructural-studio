@@ -1,0 +1,54 @@
+! compare_t700_gas_generator.rdk - critical speeds of the gas generator of the T700 against published values.
+!
+! The rotor turns on two springs to the ground, without the casing of the engine and without dampers, as in Table 1 of
+! NASA/TM-2010-216094. The stiffnesses of the two springs and the mass of the front stub are fitted to the first three
+! critical speeds of the table. The fourth one is a result: it is 0.9 percent high.
+!
+! run: rotordyn compare_t700_gas_generator.rdk
+
+@INFORMATION {
+    @TITLE {"T700 gas generator: critical speeds, comparison with NASA/TM-2010-216094"}
+    @TITLE_KO {"T700 가스 발생기: 위험속도, NASA/TM-2010-216094과 비교"}
+    @DESCRIPTION {"Critical speeds of the gas-generator rotor on two springs, against Table 1 of the NASA report."
+                  " The first three are used to fit the model, the fourth tests it."}
+    @DESCRIPTION_KO {"두 스프링으로 지지한 가스 발생기 회전체의 위험속도를 NASA 보고서 표 1과 비교합니다. 앞의 세 값은 모델 보정에 썼고 네 번째 값이 검증입니다."}
+    @RUN_TIME {1}
+    @INPUT {K_NO3} { @LABEL {"Stiffness of the bearing support No. 3"} @LABEL_KO {"3번 베어링 지지 강성"} @UNIT {"N/m"} }
+    @INPUT {K_NO4} { @LABEL {"Stiffness of the bearing support No. 4"} @LABEL_KO {"4번 베어링 지지 강성"} @UNIT {"N/m"} }
+    @INPUT {RPM_MAX} { @LABEL {"Highest speed"} @LABEL_KO {"최고 회전수"} @UNIT {"rpm"} }
+}
+@PARAMETERS { @RPM_MAX {80000} }       ! highest speed [rpm]
+@INCLUDE {models/t700_gas_generator.rdk}
+@LINK_DEFINITION {
+    @LINK_NAME {NO3} { @POINT_A {GG, 0.187198} @POINT_B {GROUND} @STIFFNESS {K_NO3} }
+    @LINK_NAME {NO4} { @POINT_A {GG, 0.62143} @POINT_B {GROUND} @STIFFNESS {K_NO4} }
+}
+@ANALYSIS_DEFINITION {
+    ! forward whirl modes against the speed, and their crossings with the speed of the rotor
+    @ANALYSIS_NAME {CAMPBELL} {
+        @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0, RPM_MAX * RPM, 41}
+        @NUMBER_OF_MODES {12} @MAXIMUM_FREQUENCY {2 * PI * 2000} @ORDERS {1}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {N1} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {1} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {6260}
+        @LABEL {"First critical speed (used for the fit)"} @LABEL_KO {"1차 위험속도(모델 보정에 사용)"}
+        @SOURCE {"NASA/TM-2010-216094, Table 1"} @SOURCE_KO {"NASA/TM-2010-216094, 표 1"}
+    }
+    @RESULT_NAME {N2} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {2} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {12700}
+        @LABEL {"Second critical speed (used for the fit)"} @LABEL_KO {"2차 위험속도(모델 보정에 사용)"}
+        @SOURCE {"NASA/TM-2010-216094, Table 1"} @SOURCE_KO {"NASA/TM-2010-216094, 표 1"}
+    }
+    @RESULT_NAME {N3} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {3} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {26600}
+        @LABEL {"Third critical speed (used for the fit)"} @LABEL_KO {"3차 위험속도(모델 보정에 사용)"}
+        @SOURCE {"NASA/TM-2010-216094, Table 1"} @SOURCE_KO {"NASA/TM-2010-216094, 표 1"}
+    }
+    @RESULT_NAME {N4} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {4} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {76600}
+        @LABEL {"Fourth critical speed"} @LABEL_KO {"4차 위험속도"}
+        @SOURCE {"NASA/TM-2010-216094, Table 1"} @SOURCE_KO {"NASA/TM-2010-216094, 표 1"}
+    }
+}

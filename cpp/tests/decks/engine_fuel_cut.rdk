@@ -1,0 +1,37 @@
+! Fuel cut from the design point: single spool as a node on a revolute joint (node mode of the engine element).
+! Model of part A of tests/t_mb_engine.cpp.
+@INCLUDE {engine_common.rdk}
+@PARAMETERS {
+    @DT    {1e-4}
+    @T_END {15}
+    @EVERY {10}
+}
+@NODE_DEFINITION {
+    @NODE_NAME {SPOOL} { @POSITION {0, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {SPOOL} { @NODE_NAME {SPOOL} @MASS {1} @INERTIA {J_SPOOL, 0.01, 0.01} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, SPOOL} @AXIS {1, 0, 0} }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {
+        @ENGINE_FILE {../../../gaspath/data/tpe331qp5.gpe}
+        @SPOOL_NAME {SPOOL} { @SPOOL_MODE {NODE} @NODE_NAME {SPOOL} }
+        @FUEL_FLOW {FUEL_CUT}
+        @MACH_NUMBER {0}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {DESIGN_SPEED} { @OBJECTS {SPOOL} @ANGULAR_VELOCITY {W100, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {SPOOL} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {SPOOL} @COMPONENTS {1} }
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {FUEL_CUT} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {DT} @FINAL_TIME {T_END} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {EVERY}
+    }
+}

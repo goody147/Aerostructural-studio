@@ -1,0 +1,40 @@
+! Shaft (1 m) with an overhung disk on two isotropic damped bearings: whirl eigenvalues at four speeds, lateral model.
+! The case is that of rotor_whirl.rdk (multibody model); its reference tests/ref_rotor_whirl.txt is an Euler-Bernoulli
+! model with consistent rotary inertia and gyroscopic matrices and 160 elements. The section is given by its mass and
+! stiffness properties; the shear coefficient makes the shear deformation negligible.
+@PARAMETERS {
+    @OMEGA {0}                                ! shaft speed [rad/s]
+    @L   {1}
+    @EI  {6.44e4}                             ! bending stiffness [N m^2]
+    @MU  {15.4}                               ! mass per length [kg/m]
+    @ID  {2.41e-3}                            ! rotary inertia per length [kg m]
+    @E   {2.0e11}
+    @RHO {7850}
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {E} @POISSON_RATIO {0.3} @DENSITY {RHO} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {SHAFT} {
+        @SPEED_RATIO {1} @ELEMENT_LENGTH {L / 160}
+        @SEGMENT {
+            @X {0, L} @MATERIAL_NAME {STEEL}
+            @AREA {MU / RHO} @INERTIA {ID / RHO}  ! mass and rotary inertia per length; polar inertia 2 x INERTIA
+            @STIFFNESS_INERTIA {EI / E}           ! bending stiffness E x STIFFNESS_INERTIA
+            @SHEAR_COEFFICIENT {1e6}
+        }
+    }
+}
+@DISK_DEFINITION {
+    @DISK_NAME {DISK} { @LOCATION {SHAFT, 0.3 * L} @MASS {20} @TRANSVERSE_INERTIA {0.2} @POLAR_INERTIA {0.4} }
+}
+@LINK_DEFINITION {   ! to the ground
+    @LINK_NAME {BEARING_A} { @POINT_A {SHAFT, 0} @STIFFNESS {1e7} @DAMPING {1e3} }
+    @LINK_NAME {BEARING_B} { @POINT_A {SHAFT, L} @STIFFNESS {1e7} @DAMPING {1e3} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {WHIRL} { @ANALYSIS_TYPE {MODE_SHAPES} @SPEED {OMEGA} @NUMBER_OF_MODES {24} }
+}
+@PARAMETER_STUDY {
+    @PARAMETER {OMEGA} @VALUES {0, 300, 1000, 3000}
+}

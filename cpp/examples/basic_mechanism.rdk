@@ -1,0 +1,90 @@
+! basic_mechanism.rdk - motion of rigid bodies on joints in time, with the forces in the joints.
+! A drive turns a crane arm from the horizontal by 60 degrees; a load hangs from its end and swings.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Mechanism: a crane arm lifts a swinging load"}
+    @TITLE_KO {"기구 운동: 흔들리는 하중을 드는 크레인 팔"}
+    @DESCRIPTION {"A drive turns a crane arm by a given angle; a load hangs from its end on a rope and swings."
+                  "The analysis gives the torque of the drive, the force in the rope and the motion of the load."}
+    @DESCRIPTION_KO {"구동기가 크레인 팔을 정해진 각도만큼 돌리고, 팔 끝의 줄에 매달린 하중이 흔들린다. 구동 토크, 줄의 힘, 하중의 운동을 구한다."}
+    @RUN_TIME {2}
+    @INPUT {L_ARM} { @LABEL {"Length of the arm"} @LABEL_KO {"팔 길이"} @UNIT {"m"} }
+    @INPUT {M_ARM} { @LABEL {"Mass of the arm, a slender bar"} @LABEL_KO {"팔 질량"} @UNIT {"kg"} }
+    @INPUT {L_ROPE} { @LABEL {"Length of the rope, a massless rod"} @LABEL_KO {"줄 길이"} @UNIT {"m"} }
+    @INPUT {M_LOAD} { @LABEL {"Hanging load"} @LABEL_KO {"하중 질량"} @UNIT {"kg"} }
+    @INPUT {ANGLE} { @LABEL {"Rotation of the arm"} @LABEL_KO {"팔의 회전각"} @UNIT {"°"} }
+    @INPUT {T_LIFT} { @LABEL {"Duration of the rotation"} @LABEL_KO {"회전에 걸리는 시간"} @UNIT {"s"} }
+    @INPUT {T_END} { @LABEL {"End time"} @LABEL_KO {"해석 종료 시각"} @UNIT {"s"} }
+}
+@PARAMETERS {
+    @L_ARM  {2}        ! [m] USER: Length of the arm
+    @M_ARM  {30}       ! [kg] USER: Mass of the arm, a slender bar
+    @L_ROPE {1}        ! [m] USER: Length of the rope, a massless rod
+    @M_LOAD {20}       ! [kg] USER: Hanging load
+    @ANGLE  {60}       ! [deg] USER: Rotation of the arm
+    @T_LIFT {3}        ! [s] USER: Duration of the rotation
+    @T_END  {6}        ! [s] SETTING: End time
+    @G_ACC  {9.81}     ! [m/s2] ASSUMED: Acceleration of gravity
+}
+@ENVIRONMENT { @GRAVITY {0, 0, -G_ACC} }
+@NODE_DEFINITION {  ! every body has a node of its own; two bodies meet at two nodes of one position
+    @NODE_NAME {ARM}  { @POSITION {0, 0, 0} }        ! at the pivot of the arm
+    @NODE_NAME {HOOK} { @POSITION {L_ARM, 0, 0} }    ! at the end of the arm
+    @NODE_NAME {LOAD} { @POSITION {L_ARM, 0, 0} }    ! at the upper end of the rope
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {ARM} {
+        @NODE_NAME {ARM} @MASS {M_ARM} @MASS_CENTER {L_ARM / 2, 0, 0}
+        @INERTIA {0, M_ARM * L_ARM^2 / 12, M_ARM * L_ARM^2 / 12}                    ! about the mass center
+    }
+    @RIGID_BODY_NAME {LOAD} { @NODE_NAME {LOAD} @MASS {M_LOAD} @MASS_CENTER {0, 0, -L_ROPE} @INERTIA {0, 0, 0} }
+}
+@TIME_FUNCTION_DEFINITION {                          ! smooth motion, zero before t = 0 and constant after T_LIFT
+    @TIME_FUNCTION_NAME {TURN} {
+        @EXPRESSION {-ANGLE * DEG * (ramp(t, 0, T_LIFT) - sin(2 * PI * ramp(t, 0, T_LIFT)) / (2 * PI))} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {PIVOT} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, ARM} @AXIS {0, 1, 0} @PRESCRIBED_ROTATION {TURN} }
+    @JOINT_NAME {WELD}  { @JOINT_TYPE {CLAMP} @NODES {ARM, HOOK} }  ! a point of the arm away from its node
+    @JOINT_NAME {EYE}   { @JOINT_TYPE {REVOLUTE} @NODES {HOOK, LOAD} @AXIS {0, 1, 0} }   ! free: no @PRESCRIBED_ROTATION
+}
+! A body that is released from rest needs only its free joint: all bodies start at rest at their positions above. For a
+! pendulum of the length L that is released A degrees from the vertical, the node stands at the pin. A point mass has
+! @MASS_CENTER {L * sin(A * DEG), 0, -L * cos(A * DEG)} @INERTIA {0, 0, 0}, and a slender bar
+! @MASS_CENTER {L / 2 * sin(A * DEG), 0, -L / 2 * cos(A * DEG)} @INERTIA {0, M * L^2 / 12, 0}. The angle in the results
+! starts at zero; the lowest position is where it reaches A.
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ARM}   { @SENSOR_TYPE {JOINT_ANGLE} @OBJECT_NAME {PIVOT} }        ! angle [rad]
+    @SENSOR_NAME {SWING} { @SENSOR_TYPE {JOINT_ANGLE} @OBJECT_NAME {EYE} }  ! angle of the rope relative to the arm
+    ! F1 to F3 on the arm; M2 is the torque of the drive
+    @SENSOR_NAME {DRIVE} { @SENSOR_TYPE {REACTION} @OBJECT_NAME {PIVOT} }
+    @SENSOR_NAME {ROPE}  { @SENSOR_TYPE {REACTION} @OBJECT_NAME {EYE} }             ! force of the hook on the load
+    @SENSOR_NAME {TURN}  { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {ARM} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {MOTION} { @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-3} @FINAL_TIME {T_END} }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {TORQUE} {
+        @FILE_NAME {MOTION} @COLUMN {DRIVE.M2} @VALUE {MINIMUM} @SCALE {-1} @UNIT {"N m"}
+        @LABEL {"Largest torque of the drive"} @LABEL_KO {"구동 토크의 최대값"}
+    }
+    @RESULT_NAME {ROPE_FORCE} {
+        @FILE_NAME {MOTION} @COLUMN {ROPE.F3} @VALUE {MAXIMUM} @UNIT {"N"}
+        @LABEL {"Largest vertical force on the load"} @LABEL_KO {"하중에 걸리는 연직 힘의 최대값"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {TORQUE} {
+        @FILE_NAME {MOTION} @TITLE {"Torque of the drive"} @TITLE_KO {"구동 토크"}
+        @X {time} @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {DRIVE.M2} { @SCALE {-1} }
+    }
+    @GRAPH_NAME {ANGLES} {
+        @FILE_NAME {MOTION} @TITLE {"Angles"} @TITLE_KO {"각도"}
+        @X {time} @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Angle [deg]"} @Y_LABEL_KO {"각도 [°]"}
+        @CURVE {ARM.angle} { @LABEL {"Arm, upward"} @LABEL_KO {"팔(위 방향)"} @SCALE {-1 / DEG} }
+        @CURVE {SWING.angle} { @LABEL {"Rope against the arm"} @LABEL_KO {"팔에 대한 줄의 각도"} @SCALE {1 / DEG} }
+    }
+}

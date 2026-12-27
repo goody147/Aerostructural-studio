@@ -1,0 +1,88 @@
+! t700_fuel_step.rdk - step of the fuel flow of a T700-class turboshaft engine on a dynamometer, without a governor.
+
+@INFORMATION {
+    @TITLE {"T700 turboshaft: step of the fuel flow"}
+    @TITLE_KO {"T700 터보샤프트: 연료 유량 계단 변화"}
+    @DESCRIPTION {"The engine runs steadily and drives a dynamometer. The fuel flow then rises in a step. The gas"
+                  "generator accelerates, and the shaft of the power turbine rings in torsion."}
+    @DESCRIPTION_KO {"엔진이 동력계를 돌리며 정상 운전하다가 연료 유량이 계단으로 늘어난다. 가스 발생기가 가속하고 동력 터빈 축이"
+                     "비틀림 진동을 한다."}
+    @RUN_TIME {2}
+    @INPUT {FUEL_LB_HR} { @LABEL {"Fuel flow at the start"} @LABEL_KO {"시작 연료 유량"} @UNIT {"lb/hr"} }
+    @INPUT {FUEL_NEW}   { @LABEL {"Fuel flow after the step"} @LABEL_KO {"변화 후 연료 유량"} @UNIT {"lb/hr"} }
+    @INPUT {NP_RPM}     { @LABEL {"Speed of the power turbine"} @LABEL_KO {"동력 터빈 회전수"} @UNIT {"rpm"} }
+    @INPUT {T_END}      { @LABEL {"End time"} @LABEL_KO {"해석 종료 시각"} @UNIT {"s"} }
+}
+@INCLUDE {models/t700_drive_train.rdk}
+@PARAMETERS {
+    @FUEL_NEW {775}           ! fuel flow after the step at 0.5 s [lb/hr]
+    @T_END    {3}             ! end time [s]
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {FUEL} { @EXPRESSION {WF0 + (FUEL_NEW * LBM_HR - WF0) * ramp(t, 0.5, 0.01)} }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {T700} {
+        @ENGINE_FILE {t700_ballin.gpe}
+        @SPOOL_NAME {GG} { @SPOOL_MODE {INTERNAL} @INERTIA {J_GG} @INITIAL_SPEED {START_speed_1} }
+        @SPOOL_NAME {PT} {
+            @SPOOL_MODE {INTERNAL} @INERTIA {J_PT} @INITIAL_SPEED {WP0}
+            @OUTPUT_NODE {DYNO} @GEAR_RATIO {1} @SHAFT_STIFFNESS {K_PT} @SHAFT_DAMPING {C_PT}
+            @INITIAL_TWIST {START_torque_2 / K_PT}          ! twist of the shaft in equilibrium
+        }
+        @FUEL_FLOW {FUEL}
+    }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {FUEL_STEP} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-4} @FINAL_TIME {T_END} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {10}
+        @JACOBIAN_UPDATE {AS_NEEDED}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {NP_END} {
+        @FILE_NAME {FUEL_STEP} @COLUMN {DYNO.speed} @VALUE {LAST} @SCALE {1 / RPM} @UNIT {"rpm"}
+        @LABEL {"Speed of the dynamometer at the end"} @LABEL_KO {"종료 시 동력계 회전수"}
+    }
+    @RESULT_NAME {NG_END} {
+        @FILE_NAME {FUEL_STEP} @COLUMN {ENGINE.rpm_GG} @VALUE {LAST} @UNIT {"rpm"}
+        @LABEL {"Speed of the gas generator at the end"} @LABEL_KO {"종료 시 가스 발생기 회전수"}
+    }
+    @RESULT_NAME {POWER_START} {
+        @FILE_NAME {FUEL_STEP} @COLUMN {ENGINE.power_PT} @VALUE {FIRST} @SCALE {1e-3} @UNIT {"kW"}
+        @LABEL {"Shaft power at the start"} @LABEL_KO {"시작 시 축 출력"}
+    }
+    @RESULT_NAME {POWER_END} {
+        @FILE_NAME {FUEL_STEP} @COLUMN {ENGINE.power_PT} @VALUE {LAST} @SCALE {1e-3} @UNIT {"kW"}
+        @LABEL {"Shaft power at the end"} @LABEL_KO {"종료 시 축 출력"}
+    }
+    @RESULT_NAME {SHAFT_TORQUE} {
+        @FILE_NAME {FUEL_STEP} @COLUMN {ENGINE.coupling_PT} @VALUE {MAXIMUM} @UNIT {"N m"}
+        @LABEL {"Largest torque of the power-turbine shaft"} @LABEL_KO {"동력 터빈 축 최대 토크"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {NG} {
+        @FILE_NAME {FUEL_STEP} @TITLE {"Speed of the gas generator"} @TITLE_KO {"가스 발생기 회전수"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {ENGINE.rpm_GG} { @LABEL {"Gas generator"} @LABEL_KO {"가스 발생기"} }
+    }
+    @GRAPH_NAME {NP} {
+        @FILE_NAME {FUEL_STEP} @TITLE {"Speeds of the power turbine and the dynamometer"}
+        @TITLE_KO {"동력 터빈과 동력계 회전수"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {ENGINE.rpm_PT} { @LABEL {"Power turbine"} @LABEL_KO {"동력 터빈"} }
+        @CURVE {DYNO.speed} { @LABEL {"Dynamometer"} @LABEL_KO {"동력계"} @SCALE {1 / RPM} }
+    }
+    @GRAPH_NAME {TORQUE} {
+        @FILE_NAME {FUEL_STEP} @TITLE {"Torques"} @TITLE_KO {"토크"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {ENGINE.torque_PT} { @LABEL {"Gas path on the power turbine"} @LABEL_KO {"가스 경로가 동력 터빈에 주는 토크"} }
+        @CURVE {ENGINE.coupling_PT} { @LABEL {"Shaft"} @LABEL_KO {"축 비틀림 토크"} }
+    }
+    @GRAPH_NAME {FUEL} {
+        @FILE_NAME {FUEL_STEP} @TITLE {"Fuel flow"} @TITLE_KO {"연료 유량"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Fuel flow [lb/hr]"} @Y_LABEL_KO {"연료 유량 [lb/hr]"}
+        @CURVE {ENGINE.fuel_flow} { @LABEL {"Fuel flow"} @LABEL_KO {"연료 유량"} @SCALE {1 / LBM_HR} }
+    }
+}

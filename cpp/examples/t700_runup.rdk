@@ -1,0 +1,84 @@
+! t700_runup.rdk - run-up of the gas generator of a T700-class turboshaft engine from rest, integrated in time, with
+! linear and with nonlinear squeeze-film dampers.
+
+@INFORMATION {
+    @TITLE {"T700 turboshaft: run-up with squeeze-film dampers"}
+    @TITLE_KO {"T700 터보샤프트: 스퀴즈 필름 댐퍼를 넣은 가속 통과 응답"}
+    @DESCRIPTION {"The gas generator accelerates from rest with an unbalance at the impeller and at the turbine. The"
+                  "run is computed with the dampers as linear coefficients, with their nonlinear film forces, and"
+                  "with the film forces at a larger unbalance."}
+    @DESCRIPTION_KO {"임펠러와 터빈에 불평형이 있는 가스 발생기를 정지 상태에서 가속한다. 댐퍼를 선형 계수로 둔 경우, 비선형 유막력으로"
+                     "둔 경우, 불평형을 키우고 비선형 유막력으로 둔 경우를 계산한다."}
+    @RUN_TIME {35}
+    @INPUT {RPM_END}  { @LABEL {"Speed at the end of the run-up"} @LABEL_KO {"가속 종료 회전수"} @UNIT {"rpm"} }
+    @INPUT {T_RAMP}   { @LABEL {"Duration of the run-up"} @LABEL_KO {"가속 시간"} @UNIT {"s"} }
+    @INPUT {G_GRADE}  { @LABEL {"Balance quality grade G"} @LABEL_KO {"밸런싱 등급 G"} @UNIT {"mm/s"} }
+    @INPUT {U_FACTOR} { @LABEL {"Unbalance factor of the last run"} @LABEL_KO {"마지막 해석의 불평형 배수"} }
+    @INPUT {MU}       { @LABEL {"Oil viscosity in the dampers"} @LABEL_KO {"댐퍼 오일 점도"} @UNIT {"Pa s"} }
+}
+@PARAMETERS {
+    @RPM_END  {16000}         ! [rpm]
+    @T_RAMP   {4}             ! [s]
+    @U_FACTOR {20}
+}
+@INCLUDE {models/t700_shafts.rdk}
+
+! outputs of a damper: R displacement of the journal in the damper, E eccentricity ratio, F bearing force
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {LINEAR} {
+        @ANALYSIS_TYPE {RUNUP}
+        @SPEED_SCHEDULE { @TIME {0, 0.2, 0.2 + T_RAMP} @SPEED {0, 0, RPM_END * RPM} }
+        @TIME_STEP {1e-4} @SAMPLE_EVERY {2} @HISTORY_EVERY {10} @UNBALANCES {gg_imp, gg_turb}
+        @OUTPUTS {R:NO2, R:NO3, R:NO4, R:NO5}
+    }
+    @ANALYSIS_NAME {FILM} {
+        @ANALYSIS_TYPE {NONLINEAR_RUNUP}
+        @SPEED_SCHEDULE { @TIME {0, 0.2, 0.2 + T_RAMP} @SPEED {0, 0, RPM_END * RPM} }
+        @TIME_STEP {5e-5} @SAMPLE_EVERY {4} @HISTORY_EVERY {10} @UNBALANCES {gg_imp, gg_turb}
+        @OUTPUTS {R:NO2, R:NO3, R:NO4, R:NO5, E:NO2, E:NO3, E:NO4, E:NO5, F:NO2, F:NO3, F:NO4, F:NO5}
+    }
+    @ANALYSIS_NAME {FILM_LARGE} {
+        @ANALYSIS_TYPE {NONLINEAR_RUNUP}
+        @SPEED_SCHEDULE { @TIME {0, 0.2, 0.2 + T_RAMP} @SPEED {0, 0, RPM_END * RPM} }
+        @TIME_STEP {5e-5} @SAMPLE_EVERY {4} @HISTORY_EVERY {10} @UNBALANCES {gg_imp, gg_turb}
+        @OUTPUTS {R:NO2, R:NO3, R:NO4, R:NO5, E:NO2, E:NO3, E:NO4, E:NO5, F:NO2, F:NO3, F:NO4, F:NO5}
+        @UNBALANCE_SCALE {U_FACTOR}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {NO4_LINEAR} {
+        @FILE_NAME {LINEAR_curves} @COLUMN {R:NO4.1x} @VALUE {MAXIMUM} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"No. 4 journal, linear dampers"} @LABEL_KO {"4번 저널 변위, 선형 댐퍼"}
+    }
+    @RESULT_NAME {NO4_FILM} {
+        @FILE_NAME {FILM_curves} @COLUMN {R:NO4.1x} @VALUE {MAXIMUM} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"No. 4 journal, film forces"} @LABEL_KO {"4번 저널 변위, 비선형 유막력"}
+    }
+    @RESULT_NAME {NO4_LARGE} {
+        @FILE_NAME {FILM_LARGE_curves} @COLUMN {R:NO4.1x} @VALUE {MAXIMUM} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"No. 4 journal, film forces, larger unbalance"} @LABEL_KO {"4번 저널 변위, 유막력, 큰 불평형"}
+    }
+    @RESULT_NAME {NO4_ECCENTRICITY} {
+        @FILE_NAME {FILM_LARGE_curves} @COLUMN {E:NO4.max} @VALUE {MAXIMUM}
+        @LABEL {"Largest eccentricity ratio of the No. 4 damper, larger unbalance"}
+        @LABEL_KO {"4번 댐퍼의 최대 편심률, 큰 불평형"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {NO4_JOURNAL} {
+        @FILE_NAME {LINEAR_curves} @TITLE {"No. 4 journal against the speed"} @TITLE_KO {"회전수에 따른 4번 저널 변위"}
+        @X {speed} @X_SCALE {1 / RPM} @X_LABEL {"Gas-generator speed [rpm]"} @X_LABEL_KO {"가스 발생기 회전수 [rpm]"}
+        @Y_LABEL {"Displacement at the speed (1x) [µm]"} @Y_LABEL_KO {"1x 변위 [µm]"} @Y_SCALE {1e6}
+        @CURVE {R:NO4.1x} { @LABEL {"Linear dampers"} @LABEL_KO {"선형 댐퍼"} }
+        @CURVE {R:NO4.1x} { @LABEL {"Film forces"} @LABEL_KO {"비선형 유막력"} @FILE_NAME {FILM_curves} }
+    }
+    @GRAPH_NAME {NO4_LEVELS} {
+        @FILE_NAME {FILM_LARGE_curves} @TITLE {"Dampers with the larger unbalance"} @TITLE_KO {"큰 불평형에서 댐퍼의 편심률"}
+        @X {speed} @X_SCALE {1 / RPM} @X_LABEL {"Gas-generator speed [rpm]"} @X_LABEL_KO {"가스 발생기 회전수 [rpm]"}
+        @Y_LABEL {"Eccentricity ratio"} @Y_LABEL_KO {"편심률"} @Y_RANGE {0, 1}
+        @CURVE {E:NO2.max} { @LABEL {"No. 2"} @LABEL_KO {"2번"} }
+        @CURVE {E:NO3.max} { @LABEL {"No. 3"} @LABEL_KO {"3번"} }
+        @CURVE {E:NO4.max} { @LABEL {"No. 4"} @LABEL_KO {"4번"} }
+        @CURVE {E:NO5.max} { @LABEL {"No. 5"} @LABEL_KO {"5번"} }
+    }
+}

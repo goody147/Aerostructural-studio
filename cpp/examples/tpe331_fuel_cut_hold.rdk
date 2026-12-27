@@ -1,0 +1,60 @@
+! tpe331_fuel_cut_hold.rdk - fuel cut of a TPE331-class turboprop in cruise with the pitch held.
+
+@INFORMATION {
+    @TITLE {"TPE331 turboprop: fuel cut with the pitch held"}
+    @TITLE_KO {"TPE331 터보프롭: 피치각 고정 상태의 연료 차단"}
+    @DESCRIPTION {"The fuel of the engine is cut in cruise, and the pitch of the blades stays at its value. The"
+                  "propeller slows down until the wind drives the engine: it windmills."}
+    @DESCRIPTION_KO {"순항 중 연료를 차단하고 블레이드 피치각은 그대로 둔다. 프로펠러가 감속하다가 바람이 엔진을 돌리는 풍차 회전"
+                     "상태에 이른다."}
+    @RUN_TIME {95}
+    @INPUT {ALTITUDE_FT} { @LABEL {"Altitude"} @LABEL_KO {"고도"} @UNIT {"ft"} }
+    @INPUT {AIRSPEED_KT} { @LABEL {"Equivalent airspeed"} @LABEL_KO {"등가 대기속도"} @UNIT {"kt"} }
+    @INPUT {THRUST}      { @LABEL {"Propeller thrust at the start"} @LABEL_KO {"시작 시 프로펠러 추력"} @UNIT {"N"} }
+    @INPUT {PROP_RPM}    { @LABEL {"Propeller speed"} @LABEL_KO {"프로펠러 회전수"} @UNIT {"rpm"} }
+    @INPUT {T_END}       { @LABEL {"End time"} @LABEL_KO {"해석 종료 시각"} @UNIT {"s"} }
+}
+@INCLUDE {models/tpe331_drive_train.rdk}
+@PARAMETERS {
+    @GOVERNOR {0}             ! 0: the pitch stays at its value
+    @T_END    {31}            ! end time [s]
+    @DEG_STEP {2}             ! propeller rotation per time step [deg]
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {FUEL} { @EXPRESSION {START_fuel_flow * (1 - ramp(t, 1, 0.001))} }     ! fuel cut at 1 s
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {RUN} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {DEG_STEP * DEG / W_PROP} @FINAL_TIME {T_END}
+        @SPECTRAL_RADIUS {0.6} @RELATIVE_TOLERANCE {1e-8} @OUTPUT_EVERY {10} @JACOBIAN_UPDATE {AS_NEEDED}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {WINDMILL_SPEED} {
+        @FILE_NAME {RUN} @COLUMN {HUB.w1} @VALUE {MEAN} @LAST_PART {1} @SCALE {100 / W_PROP} @UNIT {"%"}
+        @LABEL {"Propeller speed in the last second, relative to the start"}
+        @LABEL_KO {"마지막 1초의 프로펠러 회전수(시작 대비)"}
+    }
+    @RESULT_NAME {WINDMILL_DRAG} {
+        @FILE_NAME {RUN} @COLUMN {PROP.thrust} @VALUE {MEAN} @LAST_PART {1} @SCALE {-1} @UNIT {"N"}
+        @LABEL {"Drag of the windmilling propeller"} @LABEL_KO {"풍차 회전 프로펠러의 항력"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {SPEED} {
+        @FILE_NAME {RUN} @TITLE {"Propeller speed"} @TITLE_KO {"프로펠러 회전수"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {HUB.w1} { @LABEL {"Propeller"} @LABEL_KO {"프로펠러"} @SCALE {1 / RPM} }
+    }
+    @GRAPH_NAME {THRUST} {
+        @FILE_NAME {RUN} @TITLE {"Propeller thrust"} @TITLE_KO {"프로펠러 추력"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Thrust [N]"} @Y_LABEL_KO {"추력 [N]"}
+        @CURVE {PROP.thrust} { @LABEL {"Thrust"} @LABEL_KO {"추력"} }
+    }
+    @GRAPH_NAME {TORQUE} {
+        @FILE_NAME {RUN} @TITLE {"Torques at the propeller shaft"} @TITLE_KO {"프로펠러 축 토크"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {PROP.torque} { @LABEL {"Absorbed by the propeller"} @LABEL_KO {"프로펠러 흡수 토크"} }
+        @CURVE {ENGINE.torque_SPOOL} { @LABEL {"Delivered by the engine"} @LABEL_KO {"엔진 공급 토크"} @SCALE {GEAR} }
+    }
+}

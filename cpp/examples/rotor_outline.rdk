@@ -1,0 +1,106 @@
+! rotor_outline.rdk - rotor with a compressor disk and a turbine disk, from its outline.
+!
+! One outline serves the whole deck. The program divides the shaft into segments, finds the two disks with their mass
+! and inertias, and takes the sections and the core radii of the thermal model from the same outline. The rotor is a
+! generic example with assumed dimensions, not a model of an engine. Units: m, kg, s, N, rad, deg C.
+
+@INFORMATION {
+    @TITLE {"Rotor from its outline: disks, critical speeds and thermal bow"}
+    @TITLE_KO {"외형선으로 만든 회전자: 원판, 위험속도, 열굽힘"}
+    @DESCRIPTION {"The outline of a rotor with a compressor disk and a turbine disk is the only geometry of the deck."
+                  "The program finds the disks and the shaft sections. The analyses give the whirl frequencies, the"
+                  "vibration from unbalance, and the bow when the rotor cools at rest in stratified air."}
+    @DESCRIPTION_KO {"압축기 원판과 터빈 원판이 있는 회전자의 외형선 하나로 모델을 만든다. 원판과 축 단면은 프로그램이"
+                     "찾는다. 휘돌림 주파수, 불평형 진동, 정지 후 식을 때의 열굽힘을 구한다."}
+    @RUN_TIME {1}
+    @INPUT {R_COMPRESSOR_MM} { @LABEL {"Radius of the compressor disk"} @LABEL_KO {"압축기 원판 반경"} @UNIT {"mm"} }
+    @INPUT {R_TURBINE_MM}    { @LABEL {"Radius of the turbine disk"} @LABEL_KO {"터빈 원판 반경"} @UNIT {"mm"} }
+    @INPUT {K_FRONT}         { @LABEL {"Stiffness of the front bearing"} @LABEL_KO {"전방 베어링 강성"} @UNIT {"N/m"} }
+    @INPUT {K_REAR}          { @LABEL {"Stiffness of the rear bearing"} @LABEL_KO {"후방 베어링 강성"} @UNIT {"N/m"} }
+    @INPUT {RPM_MAX}         { @LABEL {"Largest speed"} @LABEL_KO {"최대 회전수"} @UNIT {"rpm"} }
+}
+@PARAMETERS {
+    @R_COMPRESSOR_MM {70} @R_TURBINE_MM {62}            ! radii of the disks [mm]
+    @K_FRONT {3.0e7} @K_REAR {9.0e6}                    ! bearings [N/m]
+    @RPM_MAX {60000}                                    ! [rpm]
+    @R_COMPRESSOR {R_COMPRESSOR_MM / 1000} @R_TURBINE {R_TURBINE_MM / 1000}
+    @R_FILLET {0.004}
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {steel}    { @YOUNG_MODULUS {2.06e11} @POISSON_RATIO {0.30} @DENSITY {7850.0} }
+    @MATERIAL_NAME {titanium} { @YOUNG_MODULUS {1.14e11} @POISSON_RATIO {0.33} @DENSITY {4430.0} }
+    @MATERIAL_NAME {nickel}   { @YOUNG_MODULUS {2.00e11} @POISSON_RATIO {0.29} @DENSITY {8190.0} }
+}
+@PROFILE_DEFINITION {
+    @PROFILE_NAME {SPOOL} {
+        @OUTER {
+            0.000, 0.012,   0.060, 0.012,   0.075, 0.018,                       ! front stub shaft and cone
+            0.090 - R_FILLET, 0.018,
+            ARC, 0.090, 0.018 + R_FILLET, 0.090 - R_FILLET, 0.018 + R_FILLET, CCW,
+            0.090, R_COMPRESSOR,   0.104, R_COMPRESSOR,                         ! compressor disk
+            0.104, 0.020 + R_FILLET,
+            ARC, 0.104 + R_FILLET, 0.020, 0.104 + R_FILLET, 0.020 + R_FILLET, CCW,
+            0.150, 0.020,   0.205, 0.024,                                       ! drum with a flat cone
+            0.220 - R_FILLET, 0.024,
+            ARC, 0.220, 0.024 + R_FILLET, 0.220 - R_FILLET, 0.024 + R_FILLET, CCW,
+            0.220, R_TURBINE,   0.232, R_TURBINE,                               ! turbine disk
+            0.246, 0.026,   0.246, 0.011,   0.300, 0.011                        ! steep cone and rear stub shaft
+        }
+        @BORE {0.000, 0.006,   0.300, 0.006}
+    }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROTOR} {
+        @SPEED_RATIO {1.0} @ELEMENT_LENGTH {0.01}
+        @PROFILE {SPOOL} @TAPER_LENGTH {0.002}
+        @MATERIAL_NAME {steel} @MATERIAL_SPAN {0.078, 0.120, titanium} @MATERIAL_SPAN {0.205, 0.300, nickel}
+        @DISK_DETECTION {1.5, 0.5} @DISK_NAMES {COMPRESSOR, TURBINE}
+    }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {FRONT} { @POINT_A {ROTOR, 0.030} @STIFFNESS {K_FRONT} @DAMPING {150.0} }
+    @LINK_NAME {REAR}  { @POINT_A {ROTOR, 0.280} @STIFFNESS {K_REAR}  @DAMPING {900.0} }
+}
+@UNBALANCE_DEFINITION {
+    @UNBALANCE_NAME {U1} { @LOCATION {ROTOR, COMPRESSOR_X} @UNBALANCE {2.0e-6} }
+    @UNBALANCE_NAME {U2} { @LOCATION {ROTOR, TURBINE_X} @UNBALANCE {2.0e-6} @PHASE {90 * DEG} }
+}
+@THERMAL_MATERIAL_DEFINITION {
+    @THERMAL_MATERIAL_NAME {steel}    { @CLASS {STEEL} }
+    @THERMAL_MATERIAL_NAME {titanium} { @CLASS {TI64} }
+    @THERMAL_MATERIAL_NAME {nickel}   { @CLASS {IN718} }
+}
+@THERMAL_MODEL_DEFINITION {
+    @BODY {ROTOR} @LEVEL {1} @PROFILE {SPOOL} @MATERIAL_FROM_SHAFT {YES} @CELL_SIZE {0.004}
+    @INITIAL_TEMPERATURE {0.0, 120.0,   0.15, 250.0,   0.226, 450.0,   0.30, 350.0}
+}
+@FILM_DEFINITION {
+    @FILM_NAME {STRATIFIED_AIR} {       ! air at rest that is warmer above the rotor than below it
+        @FILM_TYPE {CONSTANT} @SURFACE {OUTER} @COEFFICIENT {8.0} @SINK_TEMPERATURE {60.0, 25.0}
+    }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {data}  { @ANALYSIS_TYPE {MODEL_DATA} @SPEED {30000 * RPM} }
+    @ANALYSIS_NAME {whirl} {
+        @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0, RPM_MAX * RPM, 25} @NUMBER_OF_MODES {8} @ORDERS {1}
+    }
+    @ANALYSIS_NAME {unbalance} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 237}
+        @OUTPUTS {F:FRONT, F:REAR, D:COMPRESSOR, D:TURBINE}
+    }
+    @ANALYSIS_NAME {bow}   { @ANALYSIS_TYPE {THERMAL_BOW} @END_TIME {2 * 3600} @TIME_STEP {20} }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {FRONT_FORCE} {
+        @FILE_NAME {unbalance} @COLUMN {F:FRONT.major} @VALUE {MAXIMUM} @UNIT {"N"}
+        @LABEL {"Largest force of the front bearing"} @LABEL_KO {"전방 베어링 최대 하중"}
+    }
+    @RESULT_NAME {REAR_FORCE} {
+        @FILE_NAME {unbalance} @COLUMN {F:REAR.major} @VALUE {MAXIMUM} @UNIT {"N"}
+        @LABEL {"Largest force of the rear bearing"} @LABEL_KO {"후방 베어링 최대 하중"}
+    }
+    @RESULT_NAME {BOW} {
+        @FILE_NAME {bow_summary} @COLUMN {bow_peak} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"Largest thermal bow"} @LABEL_KO {"최대 열굽힘"}
+    }
+}

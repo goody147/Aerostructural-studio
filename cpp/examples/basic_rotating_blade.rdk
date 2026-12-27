@@ -1,0 +1,94 @@
+! basic_rotating_blade.rdk - natural frequencies of a rotating blade against the speed (fan diagram).
+! The analysis frame turns with the rotor about z; a static analysis gives the centrifugal stiffening first.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Rotating blade: natural frequencies against the speed"}
+    @TITLE_KO {"회전 블레이드: 회전수에 따른 고유진동수"}
+    @DESCRIPTION {"A solid blade with a mass at its tip is fixed to a hub. The analyses give its flap, lag and"
+                  "torsion frequencies at rest and at several rotor speeds, with the stiffening by the"
+                  "centrifugal force."}
+    @DESCRIPTION_KO {"끝에 질량이 달린 블레이드가 허브에 고정되어 있다. 정지 상태와 여러 회전수에서 플랩, 래그, 비틀림 고유진동수를 구한다. 원심력에 의한 강성 증가를 포함한다."}
+    @RUN_TIME {1}
+    @INPUT {R_HUB} { @LABEL {"Radius of the blade root"} @LABEL_KO {"블레이드 뿌리 반경"} @UNIT {"mm"} }
+    @INPUT {R_TIP} { @LABEL {"Radius of the blade tip"} @LABEL_KO {"블레이드 끝 반경"} @UNIT {"mm"} }
+    @INPUT {B_BLADE} { @LABEL {"Chord of the solid blade"} @LABEL_KO {"시위(폭)"} @UNIT {"mm"} }
+    @INPUT {H_BLADE} { @LABEL {"Thickness of the solid blade"} @LABEL_KO {"두께"} @UNIT {"mm"} }
+    @INPUT {PITCH} { @LABEL {"Pitch angle of the blade"} @LABEL_KO {"피치각"} @UNIT {"°"} }
+    @INPUT {M_TIP} { @LABEL {"Mass at the tip"} @LABEL_KO {"끝 질량"} @UNIT {"kg"} }
+    @INPUT {N_MAX} { @LABEL {"Largest rotor speed"} @LABEL_KO {"가장 높은 로터 회전수"} @UNIT {"rpm"} }
+    @INPUT {E_ALU} { @LABEL {"Young's modulus"} @LABEL_KO {"탄성계수"} @UNIT {"GPa"} }
+    @INPUT {R_ALU} { @LABEL {"Density"} @LABEL_KO {"밀도"} @UNIT {"kg/m³"} }
+    @INPUT {F_MAX} { @LABEL {"Largest frequency"} @LABEL_KO {"계산할 최고 진동수"} @UNIT {"Hz"} }
+}
+@PARAMETERS {
+    @R_HUB   {200}     ! [mm] USER: Radius of the blade root
+    @R_TIP   {2000}    ! [mm] USER: Radius of the blade tip
+    @B_BLADE {120}     ! [mm] USER: Chord of the solid blade
+    @H_BLADE {12}      ! [mm] USER: Thickness of the solid blade
+    @PITCH   {10}      ! [deg] USER: Pitch angle of the blade
+    @M_TIP   {0.5}     ! [kg] USER: Mass at the tip
+    @N_MAX   {600}     ! [rpm] USER: Largest rotor speed
+    @N_ROTOR {0}       ! [rpm] SETTING: Rotor speed, set by the study
+    @E_ALU   {71}      ! [GPa] ASSUMED: Young's modulus; aluminum
+    @V_ALU   {0.33}    ! [-] ASSUMED: Poisson's ratio; aluminum
+    @R_ALU   {2770}    ! [kg/m3] ASSUMED: Density; aluminum
+    @F_MAX   {150}     ! [Hz] SETTING: Largest frequency
+}
+@PARAMETER_STUDY { @PARAMETER {N_ROTOR} @VALUES {0, N_MAX / 2, N_MAX} }     ! all analyses run once for each speed
+@ENVIRONMENT { @FRAME_ANGULAR_VELOCITY {0, 0, N_ROTOR * RPM} }      ! the frame turns, the blade is at rest in it
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {ALU} { @YOUNG_MODULUS {E_ALU * 1e9} @POISSON_RATIO {V_ALU} @DENSITY {R_ALU} }
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {BLADE} { @MATERIAL_NAME {ALU} @WIDTH {B_BLADE / 1000} @HEIGHT {H_BLADE / 1000} }
+    ! A blade given by its stiffness has these keywords in place of the three above:
+    ! @AXIAL_STIFFNESS {EA} @SHEAR_STIFFNESS {GA2, GA3} @TORSIONAL_STIFFNESS {GJ} @BENDING_STIFFNESS {EI_FLAP, EI_LAG}
+    ! @MASS_PER_LENGTH {M} @MASS_MOMENTS_OF_INERTIA {I_FLAP, I_LAG}   (kg m; their sum is the polar one)
+    ! If EA and GA are not given, use large values, with the blade length L: EA = 1e4 * EI_LAG / L^2, GA = EA / 3.
+}
+@NODE_DEFINITION {
+    @NODE_NAME {ROOT} { @POSITION {R_HUB / 1000, 0, 0} @FIXED {YES} }  ! hingeless: fixed in the turning frame
+    ! With a flap hinge at the root leave out @FIXED and add to a @JOINT_DEFINITION:
+    ! @JOINT_NAME {HINGE} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, ROOT} @AXIS {0, 1, 0} }
+    @NODE_NAME {TIP}  { @POSITION {R_TIP / 1000, 0, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {BLADE} { @NODES {ROOT, TIP} @SECTION_NAME {BLADE} @NUMBER_OF_ELEMENTS {50}
+        @TWIST {0, PITCH * DEG, 1, PITCH * DEG} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {TIP_MASS} { @NODE_NAME {TIP} @MASS {M_TIP} @INERTIA {0, 0, 0} }
+    ! A rigid blade needs no beam, section and node TIP, but one body on the node of its hinge or root. For a uniform
+    ! blade of the mass M and the length L (the inertia is that about the mass center):
+    ! @RIGID_BODY_NAME {BLADE} { @NODE_NAME {ROOT} @MASS {M} @MASS_CENTER {L / 2, 0, 0}
+    !     @INERTIA {1e-4 * M * L^2, M * L^2 / 12, M * L^2 / 12} }
+    ! Its modes contain the centrifugal and the Coriolis force of the turning frame, as those of beams.
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {SPIN}  { @ANALYSIS_TYPE {STATIC} @LOAD_STEPS {5} }  ! steady state under the centrifugal force
+    @ANALYSIS_NAME {MODES} { @ANALYSIS_TYPE {MODES} @FREQUENCY_RANGE {0, 2 * PI * F_MAX} @MODE_SHAPES {6} }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {AT_REST} {
+        @FILE_NAME {MODES_eigenvalues} @COLUMN {frequency_hz} @STUDY_VALUE {0} @VALUE {MINIMUM}
+        @UNIT {"Hz"} @LABEL {"Lowest frequency at rest"} @LABEL_KO {"정지 상태의 가장 낮은 고유진동수"}
+    }
+    @RESULT_NAME {AT_SPEED} {
+        @FILE_NAME {MODES_eigenvalues} @COLUMN {frequency_hz} @STUDY_VALUE {N_MAX} @VALUE {MINIMUM}
+        @UNIT {"Hz"} @LABEL {"Lowest frequency at the largest speed"} @LABEL_KO {"가장 높은 회전수의 가장 낮은 고유진동수"}
+    }
+    @RESULT_NAME {FREQUENCY} {     ! without @STUDY_VALUE: a value for each rotor speed of the study
+        @FILE_NAME {MODES_eigenvalues} @COLUMN {frequency_hz} @VALUE {MINIMUM}
+        @UNIT {"Hz"} @LABEL {"Lowest frequency"} @LABEL_KO {"가장 낮은 고유진동수"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {FREQUENCIES} {
+        @FILE_NAME {MODES_eigenvalues} @TITLE {"Natural frequencies at each rotor speed"}
+        @TITLE_KO {"로터 회전수별 고유진동수"}
+        @X {mode} @X_LABEL {"Number of the mode"} @X_LABEL_KO {"모드 번호"} @Y_LABEL {"Frequency [Hz]"}
+        @Y_LABEL_KO {"진동수 [Hz]"}
+        @CURVE {frequency_hz} { @LABEL {"Frequency"} @LABEL_KO {"진동수"} }
+    }
+}

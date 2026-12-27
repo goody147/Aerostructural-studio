@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 RotorDyn Studio contributors
+# GUI test of the thermal-bow study, run with
+#     freecad.exe test_gui_thermal.FCMacro
+# (1) the thermal commands are registered; on the plain P400 example the three "add" commands create a study, a film
+#     region and a cavity with the defaults (flow form Both, deposit 1.0), and a short study runs from them;
+# (2) the command "Load example: T700-class gas generator, thermal bow" builds the example; the command "Thermal bow
+#     after shutdown" opens the task panel; Cancel ends the program; the panel runs the study (both flow forms, one
+#     input at a time and the combined ends: 46 thermal runs, 4 at the same time) with the program rotordyn while the
+#     test measures how long the GUI event loop is blocked;
+# (3) the result: both flow forms, the range contains the centre runs, warning text visible in the panel and in the
+#     dock, bowed rotor in the 3-D view, export JSON / CSV / MAT, result stored in the document and read back after
+#     saving and reopening;
+# (4) screenshots of the panel, of every dock view and of the 3-D view; report gui_thermal_report.json; quits.
+# Environment: see guitest.py; RD_TH_RUNS=centre|oat|oat+corners (default oat+corners).
+import json
+import os
+import sys
+import time
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+_f = globals().get("__file__") or next((a for a in sys.argv if a.lower().endswith(".fcmacro")), "")
+sys.path.insert(0, os.path.dirname(os.path.abspath(_f)) if _f else os.getcwd())
+import guitest as T  # noqa: E402
+from guitest import REP, check, command_panel, grab, pump, run_panel, view_shot  # noqa: E402
+
+T.start("thermal")
+OUT = T.OUT
+RUNS = os.environ.get("RD_TH_RUNS", "oat+corners")
+
+
+def thermal():
+    from rdgui import commands as C, example_engines as EX, objects as OB, panels, thermal as TH, thermalgui as TG
+    names = [n for n, _ in TG.THERMAL_COMMANDS]
+    check("thermal commands registered; menu sections in their order",
+          all(Gui.Command.get(n) is not None for n in names) and C.MENU_GROUPS[0][0] == "RD_NewRotor"
+          and C.MENU_GROUPS[3][0] == "RD_Build" and "RD_ThermalBow" in C.MENU_GROUPS[4],
+          commands=names, toolbars=[t for t, _ in C.TOOLBARS])
+    # ------------------------------------------------------------------ (1) from the add commands, plain P400
+    doc0 = EX.build_p400(None, "p400_add_test")
+    pump(0.3)
+    for cmd in ("RD_AddThermalBow", "RD_AddThermalFilm", "RD_AddThermalCavity"):
+        Gui.runCommand(cmd)
+        pump(0.2)
+    film, cav, bow = (TH.first_of(doc0, t) for t in ("ThermalFilm", "ThermalCavity", "ThermalBow"))
+    check("add commands create study, film region and cavity with the defaults (flow form Both, deposit 1.0)",
+          None not in (film, cav, bow) and film.FlowForm == "Both" and film.DepositO1 == 1.0
+          and film.Situation == "Sealed annulus" and bool(film.CasingStillAir) and abs(film.ExtH1H0 + 0.37) < 1e-12
+          and not C.LAST_ERROR and not TG.LAST_ERROR, last_error=dict(C.LAST_ERROR, **TG.LAST_ERROR),
+          casing_d_mm=float(film.CasingDiameter.Value) if film else None)
+    doc0.removeObject(cav.Name)                          # the P400 shaft is solid: no bore to radiate
+    p0 = command_panel("RD_ThermalBow", "ThermalBowPanel")
+    p0.runs.setCurrentIndex(p0.runs.findData("centre"))
+    p0.t_end.setValue(10.0)
+    p0.dt.setValue(10.0)
+    p0.workers.setValue(2)
+    p0.rpm_step.setValue(2000.0)
+    p0.workdir_base = OUT + "/runs"
+    r0, _, _ = run_panel(p0, "added_objects")
+    check("study from the added objects runs (uniform 300 deg C table, both forms)",
+          r0 is not None and r0["forms"] == ["cellular", "stagnant_cap"] and r0["band"]["peak_um"][1] > 0.0,
+          seconds=REP["timings"]["added_objects"], band_um=r0["band"]["peak_um"] if r0 else None)
+    Gui.Control.closeDialog()
+    App.closeDocument(doc0.Name)
+    pump(0.5)
+    # ------------------------------------------------------------------ (2) T700 example through the commands
+    Gui.runCommand("RD_ExampleT700Thermal")
+    pump(1.0)
+    doc = App.ActiveDocument
+    work = OUT + "/t700_thermal_gui_test.FCStd"
+    if os.path.exists(work):
+        os.rename(work, work[:-6] + "_old_%s.FCStd" % time.strftime("%Y%m%d_%H%M%S"))
+    doc.saveAs(work)
+    films = TH.th_objects(doc, "ThermalFilm")
+    check("example command builds the T700 thermal example (3 film regions, drum cavity, study)",
+          len(films) == 3 and len(TH.th_objects(doc, "ThermalCavity")) == 1
+          and TH.first_of(doc, "ThermalBow") is not None and not TG.LAST_ERROR, last_error=dict(TG.LAST_ERROR))
+    view_shot("th_00_model.png", "T700-class example with the three film regions (casing tubes, translucent)")
+    p = command_panel("RD_ThermalBow", "ThermalBowPanel")
+    check("the command opens the panel; warning for cased rotors visible in it", p.warn.isVisible()
+          and "Design against the upper estimate (stagnant-cap distribution)" in p.warn.text()
+          and "Open gas path" in p.warn.text())
+    p.runs.setCurrentIndex(p.runs.findData(RUNS))
+    p.workers.setValue(4)
+    p.workdir_base = OUT + "/runs"
+    grab(p.form, "th_01_panel.png", "Thermal-bow task panel (T700-class example): inputs, warning for cased rotors")
+    T.check_cancel(p, "Cancel ends the program")
+    res, gap, bar = run_panel(p, "thermal_run", "th_01b_panel_running.png")
+    check("the GUI answers during the run (20-ms timer: largest gap < 0.5 s) and the progress bar moves", gap < 0.5
+          and bar == sorted(bar) and any(0 < v < 1000 for v in bar), largest_gap_s=gap, bar=bar[:20])
+    b = res["band"]
+    pk = {f: res["centre"][f]["peak"] for f in res["forms"]}
+    REP["t700"] = dict(band_um=b["peak_um"], t_peak_min=[v / 60.0 for v in b["t_peak"]], runs=b["runs"], centres_um=pk,
+                       form_band_um={f: res["form_band"][f]["peak_um"] for f in res["forms"]},
+                       unbalance_gmm=res["unbalance_gmm"], margins=res["upper"]["margins"],
+                       runup={k: (v["bow_um"], v["peak_um"], v["rpm_peak"]) for k, v in res["runup"]["runs"].items()},
+                       runup_t_min=res["runup"]["t"] / 60.0, warnings=res["warnings"])
+    check("both flow forms run; the range contains both centre runs",
+          res["forms"] == ["cellular", "stagnant_cap"]
+          and all(b["peak_um"][0] <= v <= b["peak_um"][1] for v in pk.values())
+          and (RUNS == "centre" or b["peak_um"][0] < min(pk.values())), band_um=b["peak_um"], centres_um=pk,
+          runs=b["runs"])
+    d = p.dock
+    d.setFloating(True)
+    d.resize(900, 700)
+    pump(0.5)
+    check("dock shows the result; warning text visible above the figure",
+          d.result is res and d.warn.isVisible()
+          and "Design against the upper estimate (stagnant-cap distribution)" in d.warn.text())
+    shots = [("th_02_band.png", TG.VIEWS[0], "bow against time: range of all runs and of each flow form"),
+             ("th_03_sensitivity.png", TG.VIEWS[1], "sensitivity chart: one input at the ends of its range"),
+             ("th_04_shape.png", TG.VIEWS[2], "bow shape at the largest bow and the clearance table"),
+             ("th_05_runup.png", TG.VIEWS[3], "run-up of the bowed rotor at the restart time"),
+             ("th_06_temperatures.png", TG.VIEWS[4], "rotor and casing temperatures, top-bottom difference")]
+    for fn, view, what in shots:
+        d.select(view, log=(view == TG.VIEWS[3]))
+        pump(0.4)
+        grab(d, fn, what)
+    d.select(TG.VIEWS[0], log=False)
+    # ------------------------------------------------------------------ 3-D view
+    for o in doc.Objects:                                # only the gas-generator rotor body stays visible
+        try:
+            o.ViewObject.Visibility = o.Name == "GGRotorBody"
+        except Exception:
+            pass
+    try:
+        doc.getObject("GGRotorBody").ViewObject.Transparency = 75
+    except Exception:
+        pass
+    ov = p.show_3d()
+    Gui.activeDocument().activeView().viewFront()
+    Gui.SendMsgToActiveView("ViewFit")
+    pump(0.3)
+    try:                                                 # orthographic camera on the span of the rotor
+        cam = Gui.activeDocument().activeView().getCameraNode()
+        xa, xb = 1e3 * res["x"][0], 1e3 * res["x"][-1]
+        pos = cam.position.getValue()
+        cam.position.setValue(0.5 * (xa + xb) + 0.08 * (xb - xa), pos[1], 0.0)
+        cam.height.setValue(1.45 * (xb - xa) / 1.6)
+    except Exception as e:
+        T.note("camera not set: %s" % e)
+    pump(0.5)
+    check("bowed rotor shown in the 3-D view (scaled, colored by the top-bottom difference)",
+          ov is not None and ov.sg is not None)
+    view_shot("th_07_bow_3d.png", "bowed gas-generator rotor in the 3-D view (scaled), color: top-bottom difference",
+              view=None)
+    p.clear_3d()
+    grab(p.form, "th_08_panel_done.png", "panel with the summary of the result")
+    # ------------------------------------------------------------------ export, store, reopen
+    sizes, lines = T.export_all(d, "gui_thermal_export")
+    check("export as JSON, CSV and MAT from the dock", min(sizes.values()) > 1000 and len(lines) > 10, sizes=sizes,
+          lines=len(lines))
+    bow = TH.first_of(doc, "ThermalBow")
+    cont = OB.first_of(doc, "RotorDynModel")
+    T.note("result log: %s" % list(cont.ResultLog)[-1:])
+    st = TH.stored_result(doc)
+    check("result stored in the document (ThermalBow.Result) with the settings",
+          st is not None and st.get("job") == "thermal_bow" and json.loads(bow.SettingsJSON).get("band_runs") == RUNS,
+          summary=bow.ResultSummary)
+    d.setFloating(False)
+    doc.save()
+    name = doc.Name
+    Gui.Control.closeDialog()
+    App.closeDocument(name)
+    pump(0.5)
+    doc2 = App.openDocument(work)
+    st2 = TH.stored_result(doc2)
+    p2 = panels.show(TG.ThermalBowPanel(doc2))
+    pump(0.5)
+    shown = p2.show_stored()
+    check("stored result read back after saving and reopening the document, shown in the dock",
+          st2 is not None and st2["band"] == json.loads(json.dumps(res["band"])) and shown is not None
+          and all(getattr(o.ViewObject, "Proxy", None) is not None for o in TH.th_objects(doc2)))
+
+
+T.finish((thermal,))

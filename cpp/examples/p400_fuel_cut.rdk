@@ -1,0 +1,82 @@
+! p400_fuel_cut.rdk - fuel cut of a JetCat P400-PRO-class micro turbojet at full load.
+!
+! The engine runs steadily at sea level. The fuel is then cut, the rotor slows down under the torque of its gas path,
+! and the casing passes the reaction torque to the clamp band that holds the engine.
+
+@INFORMATION {
+    @TITLE {"P400 micro turbojet: fuel cut at full load"}
+    @TITLE_KO {"P400 마이크로 터보제트: 최대 출력에서 연료 차단"}
+    @DESCRIPTION {"The fuel of a running engine is cut. The rotor slows down under the torque of its gas path, and"
+                  "the clamp band of the casing takes the reaction torque."}
+    @DESCRIPTION_KO {"운전 중인 엔진의 연료를 차단한다. 회전자는 가스 경로의 토크로 감속하고, 케이싱을 잡는 클램프 밴드가 그 반토크를"
+                     "받는다."}
+    @RUN_TIME {20}
+    @INPUT {SPEED_RPM}   { @LABEL {"Rotor speed at the start"} @LABEL_KO {"시작 회전수"} @UNIT {"rpm"} }
+    @INPUT {FUEL_ML_MIN} { @LABEL {"Fuel flow at the start"} @LABEL_KO {"시작 연료 유량"} @UNIT {"ml/min"} }
+    @INPUT {T_CUT}       { @LABEL {"Time of the fuel cut"} @LABEL_KO {"연료 차단 시각"} @UNIT {"s"} }
+    @INPUT {T_END}       { @LABEL {"End time"} @LABEL_KO {"해석 종료 시각"} @UNIT {"s"} }
+    @INPUT {DEG_STEP}    { @LABEL {"Rotor rotation per time step"} @LABEL_KO {"시간 간격당 회전 각도"} @UNIT {"deg"} }
+}
+@PARAMETERS {
+    @SPEED_RPM   {98000}      ! rotor speed at the start [rpm]
+    @FUEL_ML_MIN {1392}       ! full-load fuel flow [ml/min]
+    @T_CUT       {0.01}       ! time of the fuel cut, which takes 1 ms [s]
+    @T_END       {0.1}        ! end time [s]
+    @DEG_STEP    {2}          ! rotor rotation per time step [deg]
+
+    @OM0 {SPEED_RPM * RPM}                      ! [rad/s]
+    @WF0 {FUEL_ML_MIN * 0.80e-3 / 60}           ! fuel of 0.80 kg/l [kg/s]
+}
+@INCLUDE {models/p400_beams.rdk}
+
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {FUEL} { @EXPRESSION {WF0 * (1 - ramp(t, T_CUT, 0.001))} }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {                     ! its torque acts between the turbine wheel and the casing
+        @ENGINE_FILE {p400_inferred.gpe}
+        @SPOOL_NAME {SPOOL} { @SPOOL_MODE {NODE} @NODE_NAME {R_TURB} }
+        @CASING_NODE {C_BAND} @FUEL_FLOW {FUEL}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {SPIN} {
+        @OBJECTS {ROT1, ROT2, ROT3, ROT4, ROT5, ROT6, ROT7, COMP, TURB}
+        @ANGULAR_VELOCITY {OM0, 0, 0}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+    @SENSOR_NAME {COMP}   { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {COMP} @COMPONENTS {1} }
+    @SENSOR_NAME {TURB}   { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {TURB} @COMPONENTS {1} }
+    @SENSOR_NAME {BAND}   { @SENSOR_TYPE {DEFORMATION} @OBJECT_NAME {MNT} @COMPONENTS {4} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {FUEL_CUT} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {DEG_STEP * DEG / OM0} @FINAL_TIME {T_END} @SPECTRAL_RADIUS {0.6}
+        @OUTPUT_EVERY {10} @JACOBIAN_UPDATE {AS_NEEDED}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {FINAL_SPEED} {
+        @FILE_NAME {FUEL_CUT} @COLUMN {ENGINE.rpm_SPOOL} @VALUE {LAST} @UNIT {"rpm"}
+        @LABEL {"Rotor speed at the end"} @LABEL_KO {"종료 시 회전수"}
+    }
+    @RESULT_NAME {BAND_TORQUE} {                ! torsional stiffness of the clamp band: 1e4 N m/rad
+        @FILE_NAME {FUEL_CUT} @COLUMN {BAND.phi1} @SCALE {1e4} @VALUE {MAXIMUM} @UNIT {"N m"}
+        @LABEL {"Largest torque of the clamp band"} @LABEL_KO {"클램프 밴드 최대 토크"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {SPEED} {
+        @FILE_NAME {FUEL_CUT} @TITLE {"Rotor speed"} @TITLE_KO {"회전수"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {ENGINE.rpm_SPOOL} { @LABEL {"Rotor"} @LABEL_KO {"회전자"} }
+    }
+    @GRAPH_NAME {TORQUE} {
+        @FILE_NAME {FUEL_CUT} @TITLE {"Torques"} @TITLE_KO {"토크"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {ENGINE.torque_SPOOL} { @LABEL {"Gas path on the rotor"} @LABEL_KO {"가스 경로가 회전자에 주는 토크"} }
+        @CURVE {BAND.phi1} { @LABEL {"Clamp band"} @LABEL_KO {"클램프 밴드"} @SCALE {1e4} }
+    }
+}

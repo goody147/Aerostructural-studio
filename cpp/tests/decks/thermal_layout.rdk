@@ -1,0 +1,83 @@
+! thermal_layout.rdk - a hollow rotor of four segments with three disks on two bearings (tests/t_running.cpp).
+!
+! The disks are lumped masses of the lateral model. The thermal model adds them to the sections of the shaft
+! (@DISK_LAYOUT): the rear face of the disk FAN lies 0.05 mm before a limit of a segment and is moved onto
+! it, the disk MID lies across a limit, and two radii of the shaft lie within 0.2 mm of others and are joined.
+! The films of the running rotor and the film regions use the limits and the widths of the disks.
+@PARAMETERS { @OM {2500.0} @T1 {30.0} @T2 {180.0} @P2 {400000.0} @T3 {300.0} @T4 {450.0} @T_AMB {20.0} }
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {2.0e11} @POISSON_RATIO {0.3} @DENSITY {7850} }
+    @MATERIAL_NAME {HOT_NI} { @YOUNG_MODULUS {2.0e11} @POISSON_RATIO {0.3} @DENSITY {8200} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROT} {
+        @SPEED_RATIO {1} @ELEMENT_LENGTH {0.02}
+        @SEGMENT { @X {0.0, 0.06} @MATERIAL_NAME {STEEL} @AREA {0.00033929200658769766}
+                @INERTIA {1.5268140296446394e-08} }
+        @SEGMENT { @X {0.06, 0.14} @MATERIAL_NAME {STEEL} @AREA {0.0007012348962077777}
+                @INERTIA {5.1752888427374514e-08} }
+        @SEGMENT { @X {0.14, 0.22} @MATERIAL_NAME {STEEL} @AREA {0.0006873490566789108}
+                @INERTIA {5.038440422720587e-08} }
+        @SEGMENT { @X {0.22, 0.3} @MATERIAL_NAME {HOT_NI} @AREA {0.0004146902302738527}
+                @INERTIA {2.695486496780043e-08} }
+    }
+}
+@DISK_DEFINITION {
+    @DISK_NAME {FAN} { @LOCATION {ROT, 0.05} @MASS {0.6824131370980381} @TRANSVERSE_INERTIA {0.0004265082106862739}
+            @POLAR_INERTIA {0.0008530164213725478} }
+    @DISK_NAME {MID} { @LOCATION {ROT, 0.14} @MASS {0.39679074851942725}
+            @TRANSVERSE_INERTIA {0.00015871629940777092} @POLAR_INERTIA {0.00031743259881554184} }
+    @DISK_NAME {TURB} { @LOCATION {ROT, 0.26} @MASS {0.7438506005537231} @TRANSVERSE_INERTIA {0.0003765743665303223}
+            @POLAR_INERTIA {0.0007531487330606446} }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {B1} { @POINT_A {ROT, 0.02} @STIFFNESS {5.0e7} @DAMPING {800} }
+    @LINK_NAME {B2} { @POINT_A {ROT, 0.28} @STIFFNESS {3.0e7} @DAMPING {600} }
+}
+@THERMAL_MATERIAL_DEFINITION {
+    @THERMAL_MATERIAL_NAME {steel} { @CONDUCTIVITY {40.0} @DENSITY {7850.0} @SPECIFIC_HEAT {500.0}
+            @EXPANSION {1.2e-05} @EMISSIVITY {0.8} }
+    @THERMAL_MATERIAL_NAME {ti} { @CONDUCTIVITY {8.0} @DENSITY {4430.0} @SPECIFIC_HEAT {560.0} @EXPANSION {9e-06}
+            @EMISSIVITY {0.4} }
+    @THERMAL_MATERIAL_NAME {wheel} { @CONDUCTIVITY {15.0} @DENSITY {8200.0} @SPECIFIC_HEAT {480.0}
+            @EXPANSION {1.3e-05} @EMISSIVITY {0.6} }
+}
+@THERMAL_MODEL_DEFINITION {
+    @BODY {ROT} @LEVEL {2} @CELL_SIZE {0.004} @PICARD_ITERATIONS {2}
+    @MATERIAL_SPAN {0.0, 0.22, steel}
+    @MATERIAL_SPAN {0.22, 0.30, wheel}
+    @DISK_LAYOUT {FAN, 0.05, ti, BORE, 0.012}
+    @DISK_LAYOUT {MID, 0.04, steel, SHAFT, INNER}
+    @DISK_LAYOUT {TURB, 0.045, wheel, 0.01, 0.016}
+    @RUNNING_FILM {front, OUTER, 0.0, FAN_X0, h_rotating_cylinder(OM, 2 * 0.012, T1 + 273.15, 101325.0), T1}
+    @RUNNING_FILM {fan_rim, OUTER, FAN_X0, FAN_X1, h_rim(OM, 0.05, FAN_WIDTH, T1 + 273.15, 101325.0), T1,
+            0.05 - 1e-6, 1e30}
+    @RUNNING_FILM {fan_faces, OUTER, FAN_X0 - 1e-6, MID_X0, h_free_disk(OM, 0.05, T2 + 273.15, P2, 0.5), T2, -1e30,
+            0.05 - 1e-6}
+    @RUNNING_FILM {mid_rim, OUTER, MID_X0, MID_X1, 0.8 * h_rim(OM, 0.04, MID_WIDTH, T2 + 273.15, P2), T2,
+            0.04 - 1e-6, 1e30}
+    @RUNNING_FILM {shaft, OUTER, MID_X1, TURB_X0, h_rotating_cylinder(OM, 2 * 0.016, T3 + 273.15, P2), T3}
+    @RUNNING_FILM {turb_rim, OUTER, TURB_X0, TURB_X1, h_rim(OM, 0.045, TURB_WIDTH, T4 + 273.15, P2), T4,
+            0.045 - 1e-6, 1e30}
+    @RUNNING_FILM {aft, OUTER, TURB_X1 - 1e-6, 0.30, h_free_disk(OM, 0.045, T3 + 273.15, 101325.0), T3, -1e30,
+            0.045 - 1e-6}
+    @RUNNING_FILM {bore, BORE, 0.0, 0.30, 80.0, 0.5 * (T1 + T3)}
+    @RUNNING_ITERATIONS {4}
+    @RUNNING_START_TEMPERATURE {200}
+    @AMBIENT_TEMPERATURE {20}
+}
+@REGION_DEFINITION {
+    @REGION_NAME {FRONT} { @SITUATION {STILL_AIR} @SPAN {0.0, FAN_X0} }
+    @REGION_NAME {FAN_CASE} { @SITUATION {OPEN_GAS_PATH} @CASING_DIAMETER {0.12} @CASING_TEMPERATURE {80}
+            @DRAFT {0.4} @SPAN {FAN_X0, FAN_X1} @RADII {0.05 - 1e-6, 1e30} @ROTOR_DIAMETER {2 * 0.05} }
+    @REGION_NAME {TUNNEL} { @SITUATION {SEALED_ANNULUS} @CASING_DIAMETER {0.07} @SPAN {MID_X1, TURB_X0} }
+    @REGION_NAME {HOT} { @SITUATION {OPEN_GAS_PATH} @CASING_DIAMETER {0.11}
+            @CASING_TEMPERATURE {T_AMB + 0.8 * (T4 - T_AMB)} @SPAN {TURB_X0, 0.30} @RADII {0.045 - 1e-6, 1e30}
+            @ROTOR_DIAMETER {2 * 0.045} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {COOL} {
+        @ANALYSIS_TYPE {THERMAL_BOW} @END_TIME {600} @TIME_STEP {30} @OUTPUT_EVERY {2}
+        @FLOW_FORM {STAGNANT_CAP} @CLEARANCE {FAN, 0.05, 4.0e-4} @CLEARANCE {TURB, 0.26, 5.0e-4}
+    }
+}

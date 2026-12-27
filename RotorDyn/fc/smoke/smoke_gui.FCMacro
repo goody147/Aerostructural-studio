@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 RotorDyn Studio contributors
+# Test in the graphical interface: open the result document written by smoke_fem.py, show the displacement result on the
+# deformed mesh, save a screenshot and quit.
+#   freecad.exe smoke_gui.FCMacro
+# Environment overrides: RD_SMOKE_DOC (FCStd path), RD_SMOKE_PNG (screenshot path), RD_SMOKE_NOQUIT=1 (stay open).
+import json
+import os
+import time
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+
+t0 = time.time()
+HERE = os.path.dirname(os.path.abspath(globals().get("__file__") or os.path.join(os.getcwd(), "x")))
+DOC = os.environ.get("RD_SMOKE_DOC", HERE + "/out/smoke_shaft.FCStd")
+PNG = os.environ.get("RD_SMOKE_PNG", HERE + "/out/smoke_screenshot.png")
+LOG = os.path.splitext(PNG)[0] + "_log.json"
+
+log = {"doc": DOC, "png": PNG}
+try:
+    doc = App.openDocument(DOC)
+    gdoc = Gui.getDocument(doc.Name)
+    Gui.setActiveDocument(doc.Name)
+    res = [o for o in doc.Objects if hasattr(o, "DisplacementLengths")][0]
+    rmesh = res.Mesh
+    for o in doc.Objects:                       # show only the result mesh
+        try:
+            o.ViewObject.Visibility = False
+        except Exception:
+            pass
+    rmesh.ViewObject.Visibility = True
+    vo = rmesh.ViewObject
+    vo.setNodeDisplacementByVectors(res.NodeNumbers, res.DisplacementVectors)
+    vo.applyDisplacement(10.0)                   # displacement scale factor 10
+    vo.setNodeColorByScalars(res.NodeNumbers, res.DisplacementLengths)
+    view = gdoc.activeView()
+    view.viewIsometric()
+    view.fitAll()
+    Gui.updateGui()
+    os.makedirs(os.path.dirname(PNG), exist_ok=True)
+    view.saveImage(PNG, 1600, 900, "White")
+    log.update(ok=True, umax_mm=max(res.DisplacementLengths), nodes=len(res.NodeNumbers),
+               png_bytes=os.path.getsize(PNG), elapsed_s=time.time() - t0,
+               view_type=str(type(view)))
+except Exception as e:                           # record the failure, still quit
+    import traceback
+    log.update(ok=False, error=repr(e), tb=traceback.format_exc())
+
+with open(LOG, "w") as fh:
+    json.dump(log, fh, indent=1)
+
+if os.environ.get("RD_SMOKE_NOQUIT") != "1":
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)                 # closeDocument does not ask to save
+    QtCore.QTimer.singleShot(200, Gui.getMainWindow().close)

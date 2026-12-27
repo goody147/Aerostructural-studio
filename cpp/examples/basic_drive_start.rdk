@@ -1,0 +1,91 @@
+! basic_drive_start.rdk - start of a machine from rest: torque of the motor against a load torque that depends on the
+! speed.
+! A motor drives a pump through a flexible shaft.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Start of a machine: a motor drives a pump"}
+    @TITLE_KO {"기계의 기동: 모터가 돌리는 펌프"}
+    @DESCRIPTION {"A motor with a constant torque starts a pump through a flexible shaft. The load torque grows"
+                  "with the square of the speed. The analysis gives the speeds against the time, the time to a"
+                  "speed, the final speed and the torque in the shaft."}
+    @DESCRIPTION_KO {"일정한 토크를 내는 모터가 유연한 축을 거쳐 펌프를 기동한다. 부하 토크는 회전수의 제곱에 비례한다."
+                     "시간에 따른 회전수, 어떤 회전수에 도달하는 시간, 최종 회전수, 축 토크를 구한다."}
+    @RUN_TIME {1}
+    @INPUT {J_MOT} { @LABEL {"Inertia of the motor"} @LABEL_KO {"모터 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {J_PUMP} { @LABEL {"Inertia of the pump"} @LABEL_KO {"펌프 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {K_SH} { @LABEL {"Torsional stiffness of the shaft"} @LABEL_KO {"축의 비틀림 강성"} @UNIT {"N m/rad"} }
+    @INPUT {T_MOT} { @LABEL {"Constant torque of the motor"} @LABEL_KO {"모터 토크"} @UNIT {"N m"} }
+    @INPUT {T_PUMP} { @LABEL {"Load torque at the reference speed, proportional to the square of the speed"}
+        @LABEL_KO {"기준 회전수의 부하 토크"} @UNIT {"N m"} }
+    @INPUT {N_REF} { @LABEL {"Reference speed of the load torque"} @LABEL_KO {"부하 토크의 기준 회전수"} @UNIT {"rpm"} }
+    @INPUT {T_FRIC} { @LABEL {"Friction torque at the reference speed, proportional to the speed"}
+        @LABEL_KO {"기준 회전수의 마찰 토크"} @UNIT {"N m"} }
+    @INPUT {T_END} { @LABEL {"End time"} @LABEL_KO {"해석 종료 시각"} @UNIT {"s"} }
+}
+@PARAMETERS {
+    @J_MOT  {0.3}      ! [kg m2] USER: Inertia of the motor
+    @J_PUMP {1.1}      ! [kg m2] USER: Inertia of the pump
+    @K_SH   {40000}    ! [N m/rad] USER: Torsional stiffness of the shaft
+    @C_SH   {10}       ! [N m s/rad] ASSUMED: Torsional damping of the shaft; small
+    @T_MOT  {120}      ! [N m] USER: Constant torque of the motor
+    @T_PUMP {80}       ! [N m] USER: Load torque at the reference speed, proportional to the square of the speed
+    @N_REF  {1500}     ! [rpm] USER: Reference speed of the load torque
+    @T_FRIC {5}        ! [N m] USER: Friction torque at the reference speed, proportional to the speed
+    @T_END  {15}       ! [s] SETTING: End time
+}
+@NODE_DEFINITION {
+    @NODE_NAME {MOTOR} { @POSITION {0, 0, 0} }
+    @NODE_NAME {PUMP}  { @POSITION {0.5, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {MOTOR} { @NODE_NAME {MOTOR} @MASS {1} @INERTIA {J_MOT, J_MOT, J_MOT} }
+    @RIGID_BODY_NAME {PUMP}  { @NODE_NAME {PUMP}  @MASS {1} @INERTIA {J_PUMP, J_PUMP, J_PUMP} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {B_1} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, MOTOR} @AXIS {1, 0, 0} }
+    @JOINT_NAME {B_2} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, PUMP}  @AXIS {1, 0, 0} }
+}
+@SPRING_DEFINITION {  ! leave it out for a rigid shaft and use one body with the sum of the inertias
+    @SPRING_NAME {SHAFT} { @NODES {MOTOR, PUMP} @STIFFNESS {0, 0, 0, K_SH, 0, 0} @DAMPING {0, 0, 0, C_SH, 0, 0} }
+}
+@ROTARY_LOAD_DEFINITION {  ! torque on node 2: @TORQUE - @LINEAR_COEFFICIENT * w - @QUADRATIC_COEFFICIENT * w^2
+    @ROTARY_LOAD_NAME {DRIVE} { @NODES {GROUND, MOTOR} @AXIS {1, 0, 0} @TORQUE {T_MOT} }
+    @ROTARY_LOAD_NAME {LOAD}  {
+        @NODES {GROUND, PUMP} @AXIS {1, 0, 0}
+        @LINEAR_COEFFICIENT {T_FRIC / (N_REF * RPM)} @QUADRATIC_COEFFICIENT {T_PUMP / (N_REF * RPM)^2}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {PUMP}  { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {PUMP} @COMPONENTS {1} }      ! PUMP.w1 [rad/s]
+    @SENSOR_NAME {SHAFT} { @SENSOR_TYPE {FORCE} @OBJECT_NAME {SHAFT} @COMPONENTS {4} }                ! SHAFT.m1 [N m]
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {START} { @ANALYSIS_TYPE {TIME} @TIME_STEP {2e-3} @FINAL_TIME {T_END} }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {FINAL_SPEED} {
+        @FILE_NAME {START} @COLUMN {PUMP.w1} @VALUE {LAST} @SCALE {1 / RPM} @UNIT {"rpm"} @LABEL {"Speed at the end"}
+        @LABEL_KO {"마지막 회전수"}
+    }
+    @RESULT_NAME {TIME_UP} {  ! @REACHED: the time at which the column first reaches this value, here a speed in rad/s
+        @FILE_NAME {START} @COLUMN {PUMP.w1} @REACHED {N_REF * RPM} @UNIT {"s"} @LABEL {"Time to the reference speed"}
+        @LABEL_KO {"기준 회전수에 도달하는 시간"}
+    }
+    @RESULT_NAME {SHAFT_TORQUE} {
+        @FILE_NAME {START} @COLUMN {SHAFT.m1} @VALUE {MINIMUM} @RANGE {0, T_END} @SCALE {-1} @UNIT {"N m"}
+        @LABEL {"Largest torque in the shaft"} @LABEL_KO {"축 토크의 최대값"}    ! @RANGE: with the start
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {SPEED} {
+        @FILE_NAME {START} @TITLE {"Speed of the pump"} @TITLE_KO {"펌프 회전수"}
+        @X {time} @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {PUMP.w1} { @SCALE {1 / RPM} }
+    }
+    @GRAPH_NAME {TORQUE} {
+        @FILE_NAME {START} @TITLE {"Torque in the shaft"} @TITLE_KO {"축 토크"}
+        @X {time} @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {SHAFT.m1} { @SCALE {-1} }
+    }
+}

@@ -1,0 +1,48 @@
+! t700_common.rdk - T700-class turboshaft driving a dynamometer through the power-turbine shaft, included by
+! t700_reference_step.rdk.
+!
+! Gas path: gaspath/data/t700_ballin.gpe (public component data of Ballin, NASA TM-100991; spool 1 gas
+! generator, spool 2 free power turbine), sea-level static. Both spools are internal speed unknowns. The power-turbine
+! spool drives the dynamometer through the torsional stiffness of the physical power-turbine shaft (stage 1 to the
+! output spline, G J / L); its first torsional mode is near 42 Hz. The dynamometer inertia is that of a helicopter
+! rotor referred to the power turbine (Duyar, NASA TM-105805, C1 = 0.534753 rpm/s per ft lbf). The start values come
+! from the gas-path library: the gas-generator speed with zero net torque at the start fuel and
+! the power-turbine speed, and the power-turbine torque there.
+@PARAMETERS {
+    @TO_RPM  {30 / PI}                            ! rad/s to rpm
+    @LBM_HR  {0.45359237 / 3600}                  ! lb/hr to kg/s
+    @FT_LBF  {1.3558179483314004}                 ! ft lbf to N m (and slug ft^2 to kg m^2)
+    @NP0     {20900}                              ! power-turbine and dynamometer speed at the start [rpm]
+    @NG0     {40606.691456359476}                ! gas generator: zero net torque at the start [rpm]
+    @WF0     {400 * LBM_HR}                       ! start fuel [kg/s]
+    @Q_PT0   {244.79922409532475}                ! power-turbine torque at the start [N m]
+    @J_GG    {0.0603338987}                       ! gas-generator spool (J_GT, Ballin Table A.1) [kg m^2]
+    @J_PT    {0.062 * FT_LBF}                     ! power-turbine spool (J_PT, Ballin Table A.1) [kg m^2]
+    @J_LOAD  {60 / (2 * PI * 0.534753) * FT_LBF}  ! dynamometer [kg m^2]
+    @PT_OD   {0.030296971935971632}               ! power-turbine shaft: outer diameter, wall, length [m]
+    @PT_WALL {0.005}
+    @PT_L    {34.6 * 0.0254}
+    @K_PT    {7.96e10 * PI / 32 * (PT_OD^4 - (PT_OD - 2 * PT_WALL)^4) / PT_L}   ! [N m/rad]
+    @C_PT    {0.5}                                ! [N m s/rad]
+    @WP0     {NP0 / TO_RPM}
+    @C_DYNO  {Q_PT0 / (WP0 * WP0)}                ! dynamometer load Q = -C_DYNO w |w|, balancing the start torque
+}
+@NODE_DEFINITION {
+    @NODE_NAME {DYNO} { @POSITION {0, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {DYNO} { @NODE_NAME {DYNO} @MASS {50} @INERTIA {J_LOAD, 0.5 * J_LOAD + 1, 0.5 * J_LOAD + 1} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, DYNO} @AXIS {1, 0, 0} }
+}
+@ROTARY_LOAD_DEFINITION {
+    @ROTARY_LOAD_NAME {DYNAMOMETER} { @NODES {GROUND, DYNO} @AXIS {1, 0, 0} @QUADRATIC_COEFFICIENT {C_DYNO} }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {START} { @OBJECTS {DYNO} @ANGULAR_VELOCITY {WP0, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {T700} }
+    @SENSOR_NAME {DYNO} { @SENSOR_TYPE {SPEED_AND_TORQUE} @OBJECT_NAME {DYNAMOMETER} }
+}

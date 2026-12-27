@@ -1,0 +1,71 @@
+! Start on a driven hub. A static analysis comes first (a dead load on the casing, which a mount holds; the engine and
+! the governor hold their states in it). In the time analysis the shaft joint turns the propeller up to its design
+! speed and is released at T_REL, when the engine starts: geared spool, fuel from a speed governor whose reference is
+! the driven speed, net thrust on the casing node.
+@INCLUDE {engine_common.rdk}
+@PARAMETERS {
+    @WP0   {W100 / GEAR}                      ! propeller design speed [rad/s]
+    @T_UP  {0.4}                              ! rise of the driven speed [s]
+    @T_REL {0.5}                              ! release of the joint and start of the engine [s]
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {HUB_ANGLE} { @EXPRESSION {WP0 * rampint(t, 0, T_UP)} }
+    @TIME_FUNCTION_NAME {HUB_SPEED} { @EXPRESSION {WP0 * clip(t / T_UP, 0, 1)} }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {CASING} { @POSITION {0, 0, 0} }
+    @NODE_NAME {PROP}   { @POSITION {0, 0, 0} }
+}
+@NODE_LOAD_DEFINITION {
+    @NODE_LOAD_NAME {WEIGHT} { @NODE_NAME {CASING} @FORCE {0, 0, -600} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {CASING} { @NODE_NAME {CASING} @MASS {40} @INERTIA {2, 3, 3} }
+    @RIGID_BODY_NAME {PROP}   { @NODE_NAME {PROP} @MASS {20} @INERTIA {J_PROP + GEAR * GEAR * J_ROTOR, 18, 18} }
+}
+@SPRING_DEFINITION {
+    @SPRING_NAME {MOUNT} {
+        @NODES {GROUND, CASING} @STIFFNESS {4e6, 4e6, 4e6, 2e7, 2e7, 2e7} @DAMPING {4e3, 4e3, 4e3, 2e4, 2e4, 2e4}
+    }
+}
+@ROTARY_LOAD_DEFINITION {
+    @ROTARY_LOAD_NAME {DYNAMOMETER} { @NODES {CASING, PROP} @AXIS {1, 0, 0} @QUADRATIC_COEFFICIENT {C_DYNO} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {SHAFT} {
+        @JOINT_TYPE {REVOLUTE} @NODES {CASING, PROP} @AXIS {1, 0, 0}
+        @PRESCRIBED_ROTATION {HUB_ANGLE} @RELEASE_TIME {T_REL}
+    }
+}
+@GOVERNOR_DEFINITION {
+    @GOVERNOR_NAME {FUEL} {
+        @SPEED_NODE {PROP} @SENSE {REVERSE}
+        @PROPORTIONAL_GAIN {5.0e-3} @INTEGRAL_GAIN {1.0e-2} @OFFSET {WF_DES} @ACTUATOR_TIME_CONSTANT {0.05}
+        @LIMITS {0.01, 0.12}
+        @REFERENCE_SPEED {HUB_SPEED}
+    }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {
+        @ENGINE_FILE {../../../gaspath/data/tpe331qp5.gpe}
+        @SPOOL_NAME {SPOOL} { @SPOOL_MODE {GEARED} @NODE_NAME {PROP} @GEAR_RATIO {GEAR} @INERTIA {J_ROTOR} }
+        @CASING_NODE {CASING}
+        @THRUST_AXIS {0.6, 0, 0.8}
+        @START_TIME {T_REL}
+        @FUEL_GOVERNOR {FUEL}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {PROP} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {PROP} @COMPONENTS {1} }
+    @SENSOR_NAME {MOUNT} { @SENSOR_TYPE {DEFORMATION} @OBJECT_NAME {MOUNT} }
+    @SENSOR_NAME {SHAFT} { @SENSOR_TYPE {REACTION} @OBJECT_NAME {SHAFT} }
+    @SENSOR_NAME {FUEL} { @SENSOR_TYPE {GOVERNOR} @OBJECT_NAME {FUEL} }
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+    @SENSOR_NAME {GAS} { @SENSOR_TYPE {ENGINE_GAS_PATH} @OBJECT_NAME {ENGINE} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {REST} { @ANALYSIS_TYPE {STATIC} }
+    @ANALYSIS_NAME {START} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-4} @FINAL_TIME {0.8} @SPECTRAL_RADIUS {0.6}
+    }
+}

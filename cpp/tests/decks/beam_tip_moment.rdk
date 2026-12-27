@@ -1,0 +1,31 @@
+! Cantilever (L = 1, EI = 100, EA = GA = 1e6, 20 elements) under a dead tip moment rising to 2 pi EI / L in 40 load
+! steps: the tip describes a circular arc of radius EI / M and closes a full circle. Model of case (1) of
+! tests/t_geb_static.cpp.
+@PARAMETERS {
+    @EI   {100}
+    @MMAX {2 * PI * EI}
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {S} {
+        @AXIAL_STIFFNESS {1e6} @SHEAR_STIFFNESS {1e6, 1e6} @TORSIONAL_STIFFNESS {100} @BENDING_STIFFNESS {EI, EI}
+        @MASS_PER_LENGTH {1} @MASS_MOMENTS_OF_INERTIA {1e-3, 1e-3}
+    }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {ROOT} { @POSITION {0, 0, 0} @FIXED {YES} }
+    @NODE_NAME {TIP}  { @POSITION {1, 0, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {BEAM} { @NODES {ROOT, TIP} @NUMBER_OF_ELEMENTS {20} @SECTION_NAME {S} @ORIENTATION {0, 1, 0} }
+}
+@NODE_LOAD_DEFINITION {
+    @NODE_LOAD_NAME {TIP_MOMENT} { @NODE_NAME {TIP} @MOMENT {0, 0, MMAX} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {TIP} { @SENSOR_TYPE {DISPLACEMENT} @OBJECT_NAME {TIP} }
+    @SENSOR_NAME {TIP_ROTATION} { @SENSOR_TYPE {ROTATION} @OBJECT_NAME {TIP} }
+    @SENSOR_NAME {ROOT_MOMENT} { @SENSOR_TYPE {SECTION_FORCES} @OBJECT_NAME {BEAM} @ELEMENT {1} @COMPONENTS {6} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {ARC} { @ANALYSIS_TYPE {STATIC} @LOAD_STEPS {40} }
+}

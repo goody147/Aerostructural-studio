@@ -1,0 +1,143 @@
+! Test model of the linear run-up: the model of lateral_feature.rdk, run up, held and run down with all its
+! unbalances (written by tests/ref_runup.py together with tests/ref_runup.txt; checked by t_runup).
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {steel} { @YOUNG_MODULUS {200000000000.0} @POISSON_RATIO {0.3} @DENSITY {7850.0} }
+    @MATERIAL_NAME {ti} { @YOUNG_MODULUS {110000000000.0} @POISSON_RATIO {0.33} @DENSITY {4430.0} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {INNER} {
+        @SPEED_RATIO {1.0} @ELEMENT_LENGTH {0.03} @ROLE {rotor}
+        @SEGMENT { @X {0.0, 0.22} @MATERIAL_NAME {steel} @AREA {0.0005937610115284708}
+                   @INERTIA {3.874290600223272e-08} @POLAR_INERTIA {7.748581200446544e-08} @SHEAR_COEFFICIENT {0.9} }
+        @SEGMENT { @X {0.22, 0.5} @MATERIAL_NAME {steel} @AREA {0.0007037167544041136}
+                   @INERTIA {7.459397596683603e-08} @POLAR_INERTIA {1.4918795193367206e-07}
+                   @SHEAR_COEFFICIENT {0.62} }
+        @SEGMENT { @X {0.5, 0.7} @MATERIAL_NAME {ti} @AREA {0.00061} @INERTIA {5.3e-08} @POLAR_INERTIA {1.1e-07}
+                   @STIFFNESS_INERTIA {4.6e-08} @STIFFNESS_AREA {0.00052} @SHEAR_COEFFICIENT {0.55} }
+        @STATIONS {0.333}
+    }
+    @SHAFT_NAME {OUTER} {
+        @SPEED_RATIO {-1.5} @ELEMENT_LENGTH {0.04} @ROLE {rotor2}
+        @SEGMENT { @X {0.1, 0.45} @MATERIAL_NAME {ti} @AREA {0.0016053538459843842} @INERTIA {1.079199122963002e-06}
+                   @POLAR_INERTIA {2.158398245926004e-06} @SHEAR_COEFFICIENT {0.9} }
+        @SEGMENT { @X {0.45, 0.62} @MATERIAL_NAME {ti} @AREA {0.0010210176124166835}
+                   @INERTIA {5.424156065963632e-07} @POLAR_INERTIA {1.0848312131927265e-06} @SHEAR_COEFFICIENT {0.9} }
+    }
+    @SHAFT_NAME {CASE} {
+        @SPEED_RATIO {0.0} @ELEMENT_LENGTH {0.08} @ROLE {stator}
+        @SEGMENT { @X {-0.05, 0.75} @MATERIAL_NAME {steel} @AREA {0.0029656634649887605}
+                   @INERTIA {2.065288037018171e-05} @POLAR_INERTIA {4.130576074036342e-05} @SHEAR_COEFFICIENT {0.9} }
+    }
+}
+@POINT_BODY_DEFINITION {
+    @POINT_BODY_NAME {HUB} { @MASS {0.8} @TRANSVERSE_INERTIA {0.0} @POLAR_INERTIA {0.0} @SPEED_RATIO {0.0} @X {0.15}
+        @ROLE {hub} }
+    @POINT_BODY_NAME {RING} { @MASS {1.5} @TRANSVERSE_INERTIA {0.002} @POLAR_INERTIA {0.0035} @SPEED_RATIO {-1.5}
+        @X {0.55} @ROLE {rotor2} }
+}
+@DISK_DEFINITION {
+    @DISK_NAME {D1} { @LOCATION {INNER, 0.05} @MASS {2.2} @TRANSVERSE_INERTIA {0.0031} @POLAR_INERTIA {0.006} }
+    @DISK_NAME {D2} { @LOCATION {INNER, 0.64} @MASS {1.4} @TRANSVERSE_INERTIA {0.0016} @POLAR_INERTIA {0.003} }
+    @DISK_NAME {D3} { @LOCATION {OUTER, 0.2} @MASS {3.0} @TRANSVERSE_INERTIA {0.009} @POLAR_INERTIA {0.017} }
+    @DISK_NAME {D4} { @LOCATION {OUTER, 0.58} @MASS {1.1} @TRANSVERSE_INERTIA {0.002} @POLAR_INERTIA {0.0038} }
+    @DISK_NAME {FLANGE} { @LOCATION {CASE, 0.4} @MASS {0.9} @TRANSVERSE_INERTIA {0.004} @POLAR_INERTIA {0.0} }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {B1} {
+        @POINT_A {INNER, 0.02} @POINT_B {HUB}
+        @STIFFNESS {40000000.0}
+        @TILT_STIFFNESS {2500.0}
+        @DAMPING {600.0}
+        @TILT_DAMPING {0.2}
+    }
+    @LINK_NAME {H1} {
+        @POINT_A {HUB} @POINT_B {CASE, 0.15}
+        @STIFFNESS {60000000.0, 50000000.0}
+        @TILT_STIFFNESS {40000.0}
+        @DAMPING {400.0, 350.0}
+        @TILT_DAMPING {1.0}
+    }
+    @LINK_NAME {B2} {
+        @POINT_A {INNER, 0.66} @POINT_B {CASE, 0.66}
+        @STIFFNESS {20000000.0, 3000000.0, -2500000.0, 24000000.0}
+        @DAMPING {700.0, 90.0, -60.0, 650.0}
+        @OFFSET {0.012}
+    }
+    @LINK_NAME {B3} {
+        @POINT_A {OUTER, 0.13} @POINT_B {INNER, 0.13}
+        @STIFFNESS {15000000.0}
+        @DAMPING {300.0}
+        @SPEED_TABLE {
+            @SPEED {0.0 * RPM, 4000.0 * RPM, 9000.0 * RPM, 15000.0 * RPM}
+            @KYY {15000000.0, 18000000.0, 26000000.0, 30000000.0}
+            @KYZ {0.0, 400000.0, 1100000.0, 1500000.0}
+            @KZY {0.0, -350000.0, -900000.0, -1200000.0}
+            @KZZ {14000000.0, 17000000.0, 22000000.0, 27000000.0}
+            @CYY {300.0, 420.0, 380.0, 350.0}
+            @CYZ {0.0, 15.0, 25.0, 30.0}
+            @CZZ {280.0, 400.0, 390.0, 330.0}
+        }
+    }
+    @LINK_NAME {B4} {
+        @POINT_A {OUTER, 0.6} @POINT_B {CASE, 0.6}
+        @STIFFNESS_MATRIX {30000000.0, 200000.0, 40000.0, 0.0,
+                           -100000.0, 34000000.0, 0.0, 50000.0,
+                           40000.0, 0.0, 9000.0, 200.0,
+                           0.0, 50000.0, -100.0, 8000.0}
+        @DAMPING_MATRIX {900.0, 30.0, 2.0, 0.0,
+                         -20.0, 800.0, 0.0, 1.5,
+                         2.0, 0.0, 0.6, 0.0,
+                         0.0, 1.5, 0.0, 0.5}
+        @OFFSET {-0.02}
+    }
+    @LINK_NAME {B5} {
+        @POINT_A {RING} @POINT_B {OUTER, 0.5}
+        @STIFFNESS {8000000.0}
+        @TILT_STIFFNESS {6000.0}
+        @DAMPING {50.0}
+        @TILT_DAMPING {0.3}
+    }
+    @LINK_NAME {C1} {
+        @POINT_A {CASE, 0.33} @POINT_B {INNER, 0.333}
+        @DAMPING {40.0, 5.0, -5.0, 40.0}
+    }
+    @LINK_NAME {M1} {
+        @POINT_A {CASE, 0.0} @POINT_B {GROUND}
+        @STIFFNESS {90000000.0, 40000000.0}
+        @TILT_STIFFNESS {600000.0, 200000.0}
+        @DAMPING {1500.0, 900.0}
+    }
+    @LINK_NAME {M2} {
+        @POINT_A {CASE, 0.7} @POINT_B {GROUND}
+        @STIFFNESS {50000000.0, 70000000.0}
+        @DAMPING {1100.0, 1300.0}
+        @SPEED_TABLE {
+            @SPEED {0.0 * RPM, 15000.0 * RPM}
+            @KZZ {70000000.0, 90000000.0}
+        }
+    }
+}
+@UNBALANCE_DEFINITION {
+    @UNBALANCE_NAME {u_in1} { @LOCATION {INNER, 0.05} @UNBALANCE {2e-05} @PHASE {0.0 * DEG} }
+    @UNBALANCE_NAME {u_in2} { @LOCATION {INNER, 0.64} @UNBALANCE {1e-05} @PHASE {135.0 * DEG} }
+    @UNBALANCE_NAME {u_out} { @LOCATION {OUTER, 0.2} @UNBALANCE {3e-05} @PHASE {40.0 * DEG} }
+    @UNBALANCE_NAME {u_ring} { @LOCATION {RING} @UNBALANCE {5e-06} @PHASE {-70.0 * DEG} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {s_case} { @SENSOR_TYPE {ACCELERATION} @LOCATION {CASE, 0.4} }
+    @SENSOR_NAME {s_hub} { @SENSOR_TYPE {VELOCITY} @LOCATION {HUB} }
+    @SENSOR_NAME {s_in} { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {INNER, 0.333} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {RUN} {
+        @ANALYSIS_TYPE {RUNUP}
+        @SPEED_SCHEDULE { @TIME {0.0, 0.04, 0.16, 0.2, 0.25}
+                          @SPEED {0.0 * RPM, 0.0 * RPM, 9000.0 * RPM, 9000.0 * RPM, 6000.0 * RPM} }
+        @INITIAL_ANGLE {0.3} @TIME_STEP {0.0001} @SAMPLE_EVERY {25}
+        @END_TIME {0.25}
+        @OUTPUTS {F:B1, F:B2, F:B3, F:B4, F:M2, R:B2, R:B4, D:D1, D:D3, S:s_case, S:s_hub, S:s_in}
+        @HISTORY_EVERY {1}
+        @SPEED_BIN {500.0 * RPM} @CURVE_METHOD {FIT} @LOWPASS_FREQUENCY {2 * PI * 6.0}
+        @MINIMUM_1X_SPEED {1000.0 * RPM} @EDGE_TIME {0.15}
+    }
+}

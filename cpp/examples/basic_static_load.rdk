@@ -1,0 +1,87 @@
+! basic_static_load.rdk - deflection, support reactions and section moments of beams under loads.
+! A post, clamped at its foot, holds an arm with a load at its end; the weight of the tubes acts too.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Beams under a load: deflection and support reactions"}
+    @TITLE_KO {"하중을 받는 보: 처짐과 지지 반력"}
+    @DESCRIPTION {"A post, clamped at its foot, holds an arm with a load at its end. The analysis gives the"
+                  "deflection of the end and the force and moment of the support. Large deflections are"
+                  "included."}
+    @DESCRIPTION_KO {"바닥에 고정된 기둥 끝에 팔이 달려 있고, 팔 끝에 하중이 걸린다. 팔 끝의 처짐과 지지점의 힘, 모멘트를 구한다. 큰 처짐도 계산한다."}
+    @RUN_TIME {1}
+    @INPUT {H_POST} { @LABEL {"Height of the post"} @LABEL_KO {"기둥 높이"} @UNIT {"mm"} }
+    @INPUT {L_ARM} { @LABEL {"Length of the arm"} @LABEL_KO {"팔 길이"} @UNIT {"mm"} }
+    @INPUT {D_OUT} { @LABEL {"Outer diameter of the tubes"} @LABEL_KO {"관 바깥지름"} @UNIT {"mm"} }
+    @INPUT {D_IN} { @LABEL {"Inner diameter of the tubes"} @LABEL_KO {"관 안지름"} @UNIT {"mm"} }
+    @INPUT {F_END} { @LABEL {"Load at the end of the arm, downward"} @LABEL_KO {"팔 끝의 하중(아래 방향)"} @UNIT {"N"} }
+    @INPUT {E_STEEL} { @LABEL {"Young's modulus"} @LABEL_KO {"탄성계수"} @UNIT {"GPa"} }
+    @INPUT {R_STEEL} { @LABEL {"Density"} @LABEL_KO {"밀도"} @UNIT {"kg/m³"} }
+}
+@PARAMETERS {
+    @H_POST  {1500}    ! [mm] USER: Height of the post
+    @L_ARM   {800}     ! [mm] USER: Length of the arm
+    @D_OUT   {60}      ! [mm] USER: Outer diameter of the tubes
+    @D_IN    {50}      ! [mm] USER: Inner diameter of the tubes
+    @F_END   {400}     ! [N] USER: Load at the end of the arm, downward
+    @E_STEEL {206}     ! [GPa] ASSUMED: Young's modulus; steel
+    @V_STEEL {0.3}     ! [-] ASSUMED: Poisson's ratio; steel
+    @R_STEEL {7850}    ! [kg/m3] ASSUMED: Density; steel
+    @G_ACC   {9.81}    ! [m/s2] ASSUMED: Acceleration of gravity
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {E_STEEL * 1e9} @POISSON_RATIO {V_STEEL} @DENSITY {R_STEEL} }
+}
+@ENVIRONMENT { @GRAVITY {0, 0, -G_ACC} }            ! without this block the weight is neglected
+@SECTION_DEFINITION {  ! a rectangle: @WIDTH along y and @HEIGHT along z in place of the diameters
+    @SECTION_NAME {TUBE} { @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {D_OUT / 1000} @INNER_DIAMETER {D_IN / 1000} }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {FOOT}   { @POSITION {0, 0, 0} }
+    @NODE_NAME {CORNER} { @POSITION {0, 0, H_POST / 1000} }
+    @NODE_NAME {TIP}    { @POSITION {L_ARM / 1000, 0, H_POST / 1000} }
+}
+@BEAM_DEFINITION {                                  ! a load or a support between the ends needs a node of its own
+    @BEAM_NAME {POST} { @NODES {FOOT, CORNER} @SECTION_NAME {TUBE} @NUMBER_OF_ELEMENTS {30} }
+    @BEAM_NAME {ARM}  { @NODES {CORNER, TIP}  @SECTION_NAME {TUBE} @NUMBER_OF_ELEMENTS {20} }
+}
+@JOINT_DEFINITION {                                 ! CLAMP for a clamped end; SPHERICAL for a hinge at a node
+    @JOINT_NAME {SUPPORT} { @JOINT_TYPE {CLAMP} @NODES {GROUND, FOOT} }
+}
+! A beam along x on two simple supports, with the nodes LEFT and RIGHT at its ends, has these springs in place of a
+! joint. They stop every rigid motion: the first one also holds the beam along its axis and against a turn about it.
+!     @SPRING_DEFINITION {
+!         @SPRING_NAME {HINGE_1} { @NODES {GROUND, LEFT}  @STIFFNESS {1e10, 1e10, 1e10, 1e6, 0, 0} }
+!         @SPRING_NAME {HINGE_2} { @NODES {GROUND, RIGHT} @STIFFNESS {0, 1e10, 1e10, 0, 0, 0} }
+!     }
+! The force upward on the beam is -HINGE_1.f3 of @SENSOR_NAME {HINGE_1} { @SENSOR_TYPE {FORCE} @OBJECT_NAME {HINGE_1} }.
+! A beam that is held along its axis at both ends, by joints or by springs, is under tension when it bends, and its
+! deflection and reactions differ from those of a beam on simple supports. One end clamped and the other one on a
+! simple support: the joint CLAMP and the spring HINGE_2.
+@NODE_LOAD_DEFINITION {
+    @NODE_LOAD_NAME {LOAD} { @NODE_NAME {TIP} @FORCE {0, 0, -F_END} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {TIP}     { @SENSOR_TYPE {DISPLACEMENT} @OBJECT_NAME {TIP} }          ! u1, u2, u3 [m]
+    @SENSOR_NAME {SUPPORT} { @SENSOR_TYPE {REACTION} @OBJECT_NAME {SUPPORT} }          ! force and moment on the beam
+    @SENSOR_NAME {ARM}     { @SENSOR_TYPE {SECTION_FORCES} @OBJECT_NAME {ARM} @ELEMENT {1} @COMPONENTS {5} }
+}
+@ANALYSIS_DEFINITION {
+    ! large deflections are included; use 10 or more steps for them
+    @ANALYSIS_NAME {LOAD} { @ANALYSIS_TYPE {STATIC} @LOAD_STEPS {5} }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {TIP_DOWN} {
+        @FILE_NAME {LOAD} @COLUMN {TIP.u3} @VALUE {LAST} @SCALE {-1000} @UNIT {"mm"}
+            @LABEL {"Deflection of the end, downward"}
+        @LABEL_KO {"팔 끝의 처짐(아래 방향)"}
+    }
+    @RESULT_NAME {SUPPORT_MOMENT} {
+        @FILE_NAME {LOAD} @COLUMN {SUPPORT.M2} @VALUE {LAST} @SCALE {-1} @UNIT {"N m"} @LABEL {"Moment of the support"}
+        @LABEL_KO {"지지점의 모멘트"}
+    }
+    @RESULT_NAME {SUPPORT_FORCE} {
+        @FILE_NAME {LOAD} @COLUMN {SUPPORT.F3} @VALUE {LAST} @UNIT {"N"} @LABEL {"Vertical force of the support"}
+        @LABEL_KO {"지지점의 연직 반력"}
+    }
+}

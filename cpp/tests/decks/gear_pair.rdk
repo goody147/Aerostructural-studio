@@ -1,0 +1,55 @@
+! Spur gear pair on elastic bearings (bearing nodes on revolute joints, held by ground springs), gear 1 spun to
+! 300 rad/s with gear 2 at the kinematic speed (10 steps of 1e-6 s), then the linearized modes. Model of part B of
+! tests/t_mb_gear.cpp (external pair).
+@PARAMETERS {
+    @RB1 {0.030}
+    @RB2 {0.050}
+    @ALPHA {20 * PI / 180}
+    @D {(RB1 + RB2) / cos(ALPHA)}             ! center distance
+    @KN {2e8}
+    @KB {5e7}                                 ! lateral bearing stiffness [N/m]
+    @J1 {2e-3}
+    @J2 {8e-3}
+    @OM1 {300}
+    @OM2 {OM1 * RB1 / RB2 * (-1)}
+}
+@NODE_DEFINITION {
+    @NODE_NAME {G1} { @POSITION {0, 0, 0} }
+    @NODE_NAME {G2} { @POSITION {0, D, 0} }
+    @NODE_NAME {B1} { @POSITION {0, 0, 0} }
+    @NODE_NAME {B2} { @POSITION {0, D, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {G1} { @NODE_NAME {G1} @MASS {2} @INERTIA {J1, J1 / 2, J1 / 2} }
+    @RIGID_BODY_NAME {G2} { @NODE_NAME {G2} @MASS {5} @INERTIA {J2, J2 / 2, J2 / 2} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {J1} { @JOINT_TYPE {REVOLUTE} @NODES {B1, G1} @AXIS {1, 0, 0} }
+    @JOINT_NAME {J2} { @JOINT_TYPE {REVOLUTE} @NODES {B2, G2} @AXIS {1, 0, 0} }
+}
+@SPRING_DEFINITION {
+    @SPRING_NAME {S1} { @NODES {GROUND, B1} @STIFFNESS {1e10, KB, KB, 1e4, 1e10, 1e10} }
+    @SPRING_NAME {S2} { @NODES {GROUND, B2} @STIFFNESS {1e10, KB, KB, 1e4, 1e10, 1e10} }
+}
+@GEAR_DEFINITION {
+    @GEAR_NAME {MESH} {
+        @NODES {G1, G2} @BASE_RADII {RB1, RB2} @NUMBER_OF_TEETH {24, 40} @INTERNAL {NO} @BASE_HELIX_ANGLE {0}
+        @HELIX_HAND {1} @MESH_STIFFNESS {KN} @MESH_DAMPING {0} @PRESSURE_ANGLE {ALPHA}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {GEAR1} { @OBJECTS {G1} @ANGULAR_VELOCITY {OM1, 0, 0} }
+    @INITIAL_MOTION_NAME {GEAR2} { @OBJECTS {G2} @ANGULAR_VELOCITY {OM2, 0, 0} @CENTER {0, D, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {MESH} { @SENSOR_TYPE {MESH} @OBJECT_NAME {MESH} }
+    @SENSOR_NAME {G1} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {G1} @COMPONENTS {1} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {SPIN_UP} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-6} @FINAL_TIME {1e-5} @SPECTRAL_RADIUS {1} @LOAD_FACTOR {0}
+    }
+    @ANALYSIS_NAME {MODES} {    ! the free rotation of the pair makes K singular: real shift
+        @ANALYSIS_TYPE {MODES} @LOAD_FACTOR {0} @SHIFT {-1} @MODE_SHAPES {6}
+    }
+}

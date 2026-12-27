@@ -1,0 +1,79 @@
+! p400_lateral.rdk - lateral vibration of a JetCat P400-PRO-class micro turbojet: whirl modes, critical speeds and
+! response to unbalance.
+
+@INFORMATION {
+    @TITLE {"P400 micro turbojet: critical speeds and unbalance response"}
+    @TITLE_KO {"P400 마이크로 터보제트: 위험속도와 불평형 응답"}
+    @DESCRIPTION {"Rotor on two ball bearings in a shaft tunnel, sheet casing and clamp band. The analyses give the"
+                  "Campbell diagram, the response to the permitted unbalance and the critical speeds."}
+    @DESCRIPTION_KO {"축 터널 안의 볼베어링 두 개로 지지된 회전자와 판재 케이싱, 클램프 밴드로 된 모델이다. 캠벨 선도, 허용 불평형에"
+                     "대한 응답, 위험속도를 구한다."}
+    @RUN_TIME {2}
+    @INPUT {RPM_MAX}     { @LABEL {"Highest speed of the response"} @LABEL_KO {"응답을 구할 최고 회전수"} @UNIT {"rpm"} }
+    @INPUT {G_GRADE}     { @LABEL {"Balance quality grade G"} @LABEL_KO {"밸런싱 등급 G"} @UNIT {"mm/s"} }
+    @INPUT {RPM_BENDING} { @LABEL {"Speed of the mode shape"} @LABEL_KO {"모드 형상을 구할 회전수"} @UNIT {"rpm"} }
+}
+@PARAMETERS {
+    @RPM_MAX     {100000}     ! [rpm]
+    @RPM_BENDING {102558}     ! the forward bending mode of the rotor crosses the 1x line here [rpm]
+}
+@INCLUDE {models/p400_shafts.rdk}
+
+@ANALYSIS_DEFINITION {
+    ! whirl modes up to 2,000 Hz, and the speeds at which a forward mode has the frequency of the rotation (1x)
+    @ANALYSIS_NAME {CAMPBELL} {
+        @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0, 1.1 * RPM_MAX * RPM, 23}
+        @NUMBER_OF_MODES {30} @MAXIMUM_FREQUENCY {2 * PI * 2000} @ENERGY_SHARES {YES} @ORDERS {1}
+    }
+    ! response to the unbalance of the two wheels, in phase and opposed
+    @ANALYSIS_NAME {STATIC} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @REFINE_PEAKS {YES}
+        @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 397}
+        @UNBALANCES {static_comp, static_turb}
+    }
+    @ANALYSIS_NAME {COUPLE} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @REFINE_PEAKS {YES}
+        @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 397}
+        @UNBALANCES {couple_comp, couple_turb}
+    }
+    ! critical speeds from the peaks of both responses
+    @ANALYSIS_NAME {CRITICAL} {
+        @ANALYSIS_TYPE {CRITICAL_SPEEDS} @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 1981}
+        @CASE {static, static_comp, static_turb} @CASE {couple, couple_comp, couple_turb}
+        @CLUSTER_GAP {150 * RPM} @ROUND_TO {10 * RPM}
+    }
+    ! forward bending mode of the rotor
+    @ANALYSIS_NAME {BENDING} {
+        @ANALYSIS_TYPE {MODE_SHAPES} @SPEED {RPM_BENDING * RPM} @NUMBER_OF_MODES {30} @WHIRL {FORWARD}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {BAND_FORCE} {
+        @FILE_NAME {STATIC} @COLUMN {F:MNT.major} @VALUE {MAXIMUM} @RANGE {30000 * RPM, 98000 * RPM} @UNIT {"N"}
+        @LABEL {"Largest force of the clamp band, 30,000 to 98,000 rpm"}
+        @LABEL_KO {"클램프 밴드 최대 힘, 30,000~98,000 rpm"}
+    }
+    @RESULT_NAME {BENDING_CRITICAL} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @VALUE {LAST} @SCALE {1 / RPM} @UNIT {"rpm"}
+        @LABEL {"Bending critical speed of the rotor"} @LABEL_KO {"회전자 굽힘 위험속도"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {FORCES} {
+        @FILE_NAME {STATIC} @TITLE {"Forces from the unbalance of the wheels"} @TITLE_KO {"두 휠의 불평형에 의한 하중"}
+        @X {speed} @X_SCALE {1 / RPM} @X_LABEL {"Speed [rpm]"} @X_LABEL_KO {"회전수 [rpm]"}
+        @Y_LABEL {"Force [N]"} @Y_LABEL_KO {"하중 [N]"} @LOGARITHMIC {Y}
+        @CURVE {F:B1.major} { @LABEL {"Front bearing"} @LABEL_KO {"앞 베어링"} }
+        @CURVE {F:B2.major} { @LABEL {"Rear bearing"} @LABEL_KO {"뒤 베어링"} }
+        @CURVE {F:MNT.major} { @LABEL {"Clamp band"} @LABEL_KO {"클램프 밴드"} }
+    }
+    @GRAPH_NAME {WHEELS} {
+        @FILE_NAME {STATIC} @TITLE {"Whirl radius of the wheels"} @TITLE_KO {"두 휠의 휘돌림 반경"}
+        @X {speed} @X_SCALE {1 / RPM} @X_LABEL {"Speed [rpm]"} @X_LABEL_KO {"회전수 [rpm]"}
+        @Y_LABEL {"Whirl radius [µm]"} @Y_LABEL_KO {"휘돌림 반경 [µm]"} @Y_SCALE {1e6}
+        @CURVE {D:COMP.major} { @LABEL {"Compressor, in phase"} @LABEL_KO {"압축기, 동위상 불평형"} }
+        @CURVE {D:TURB.major} { @LABEL {"Turbine, in phase"} @LABEL_KO {"터빈, 동위상 불평형"} }
+        @CURVE {D:COMP.major} { @LABEL {"Compressor, opposed"} @LABEL_KO {"압축기, 역위상 불평형"} @FILE_NAME {COUPLE} }
+        @CURVE {D:TURB.major} { @LABEL {"Turbine, opposed"} @LABEL_KO {"터빈, 역위상 불평형"} @FILE_NAME {COUPLE} }
+    }
+}

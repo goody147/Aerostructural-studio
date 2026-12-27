@@ -1,0 +1,55 @@
+! Closed loop: fuel governor (PI, command limits) on the spool speed, engine in node mode, damper load, load step of
+! 10 % of the design torque at 0.5 s. Model of part F of tests/t_mb_engine.cpp.
+@INCLUDE {engine_common.rdk}
+@PARAMETERS {
+    @Q_DES {170.6640129359136}                ! net spool torque at the design point [N m] (gas-path library)
+    @C_D   {Q_DES / W100}                     ! damper: design torque at the design speed
+    @L     {0.1 * Q_DES}                      ! load step
+    @DT    {1e-3}
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {LOAD_STEP} { @EXPRESSION {clip((t - 0.5) / 0.05, 0, 1)} }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {SPOOL} { @POSITION {0, 0, 0} }
+}
+@NODE_LOAD_DEFINITION {
+    @NODE_LOAD_NAME {LOAD} { @NODE_NAME {SPOOL} @MOMENT {-L, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {SPOOL} { @NODE_NAME {SPOOL} @MASS {1} @INERTIA {J_SPOOL, 0.01, 0.01} }
+}
+@ROTARY_LOAD_DEFINITION {
+    @ROTARY_LOAD_NAME {DAMPER} { @NODES {GROUND, SPOOL} @AXIS {1, 0, 0} @LINEAR_COEFFICIENT {C_D} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, SPOOL} @AXIS {1, 0, 0} }
+}
+@GOVERNOR_DEFINITION {
+    @GOVERNOR_NAME {FUEL} {
+        @SPEED_NODE {SPOOL} @SENSE {REVERSE}
+        @PROPORTIONAL_GAIN {2.0e-4} @INTEGRAL_GAIN {4.0e-4} @OFFSET {WF_DES} @ACTUATOR_TIME_CONSTANT {0.05}
+        @LIMITS {0.01, 0.12}
+        @REFERENCE_SPEED {W100}
+    }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {
+        @ENGINE_FILE {../../../gaspath/data/tpe331qp5.gpe}
+        @SPOOL_NAME {SPOOL} { @SPOOL_MODE {NODE} @NODE_NAME {SPOOL} }
+        @FUEL_GOVERNOR {FUEL}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {DESIGN_SPEED} { @OBJECTS {SPOOL} @ANGULAR_VELOCITY {W100, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {SPOOL} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {SPOOL} @COMPONENTS {1} }
+    @SENSOR_NAME {GOVERNOR} { @SENSOR_TYPE {GOVERNOR} @OBJECT_NAME {FUEL} }
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {LOAD_STEP} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {DT} @FINAL_TIME {2} @SPECTRAL_RADIUS {0.6} @LOAD_FACTOR {LOAD_STEP}
+    }
+}

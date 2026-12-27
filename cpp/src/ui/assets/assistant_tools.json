@@ -1,0 +1,56 @@
+[
+{"type": "function", "function": {"name": "write_deck",
+ "description": "Writes a complete new deck. The program checks it, runs it and returns the results, or the line of an error.",
+ "parameters": {"type": "object", "required": ["name", "title", "text"], "properties": {
+  "name": {"type": "string", "description": "Short file name: letters, digits and _"},
+  "title": {"type": "string", "description": "Title of the analysis in the language of the user, at most 60 characters"},
+  "text": {"type": "string", "description": "The whole deck"},
+  "run": {"type": "boolean", "description": "false: only check the deck. Default true"}}}}},
+{"type": "function", "function": {"name": "change_deck",
+ "description": "Replaces texts in the present deck, also in the text of the files that it includes. The program then checks and runs it like a new one.",
+ "parameters": {"type": "object", "required": ["changes"], "properties": {
+  "changes": {"type": "array", "items": {"type": "object", "required": ["old", "new"], "properties": {
+   "old": {"type": "string", "description": "Text that stands in the deck exactly once, for example a whole line"},
+   "new": {"type": "string", "description": "Text in its place"}}}},
+  "title": {"type": "string", "description": "New title, if the old one does not fit any more"},
+  "run": {"type": "boolean", "description": "false: only check the deck. Default true"}}}}},
+{"type": "function", "function": {"name": "run_deck",
+ "description": "Runs the present deck again with other values of some parameters, for a further case.",
+ "parameters": {"type": "object", "required": ["values"], "properties": {
+  "values": {"type": "array", "items": {"type": "object", "required": ["name", "value", "mark"], "properties": {
+   "name": {"type": "string", "description": "Parameter of the deck"},
+   "value": {"type": "string", "description": "Number or expression in the unit of the parameter"},
+   "mark": {"type": "string", "enum": ["USER", "ASSUMED", "SETTING"]},
+   "reason": {"type": "string", "description": "Why the value is assumed"}}}}}}}},
+{"type": "function", "function": {"name": "start_from_example",
+ "description": "Takes a copy of an example, or of a deck of the user, as the present deck, with other values for some of its inputs, checks it and runs it.",
+ "parameters": {"type": "object", "required": ["example", "name", "title", "values"], "properties": {
+  "example": {"type": "string", "description": "Name of the example or of the deck of the user"},
+  "name": {"type": "string", "description": "Short file name of the copy: letters, digits and _"},
+  "title": {"type": "string", "description": "Title in the language of the user, at most 60 characters"},
+  "values": {"type": "array", "items": {"type": "object", "required": ["name", "value", "mark"], "properties": {
+   "name": {"type": "string", "description": "Input or parameter of the example"},
+   "value": {"type": "string", "description": "Number or expression in the unit of the input, for example 4500 / 0.3048 for 4500 m in ft"},
+   "mark": {"type": "string", "enum": ["USER", "ASSUMED", "SETTING"]},
+   "reason": {"type": "string", "description": "Why the value is assumed"}}}},
+  "run": {"type": "boolean", "description": "false: only check the deck. Default true"}}}}},
+{"type": "function", "function": {"name": "read_results",
+ "description": "Rows of a result file of the last run. The first column of most files is the speed in rpm or the time in s. With a parameter study the first column is the parameter, and at, from and to select its values; if they are no values of the parameter, they select speeds or times for each of its values. Of a long part of a time history you get the smallest and the largest values in 20 parts of the time.",
+ "parameters": {"type": "object", "required": ["file"], "properties": {
+  "file": {"type": "string", "description": "Name of the file without .csv, for example UNBALANCE"},
+  "columns": {"type": "array", "items": {"type": "string"}, "description": "Names or parts of names, for example BEARING_1.major. All columns if left out"},
+  "at": {"type": "number", "description": "One value of the first column, for example the speed 3000 in rpm; the row is interpolated"},
+  "from": {"type": "number", "description": "Smallest value of the first column"},
+  "to": {"type": "number", "description": "Largest value of the first column"}}}}},
+{"type": "function", "function": {"name": "read_manual",
+ "description": "A section of the manual of the program.",
+ "parameters": {"type": "object", "required": ["section"], "properties": {
+  "section": {"type": "string", "description": "Heading, keyword or name of an analysis, for example @SHAFT_DEFINITION or CAMPBELL"},
+  "part": {"type": "integer", "description": "Part of a long section, from 1"}}}}},
+{"type": "function", "function": {"name": "search_manual",
+ "description": "Paragraphs of the manual that hold these English words.",
+ "parameters": {"type": "object", "required": ["words"], "properties": {"words": {"type": "string"}}}}},
+{"type": "function", "function": {"name": "read_example",
+ "description": "Text of an example, of a file that an example includes, of a deck of the user, or, with its name, of the present deck.",
+ "parameters": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}}}
+]

@@ -1,0 +1,170 @@
+! airplane_wakes.rdk - wing, tail and tractor propeller of a generic light airplane whose vortex wakes act on each
+! other. The propeller turns in front of the wing, its slipstream passes the wing, and the wake of the wing passes the
+! tail. The airplane is in straight and level flight at the angle of attack ALPHA; its body is held. The dimensions,
+! masses and stiffnesses are invented. All sections are flat plates without friction, so that every drag force is
+! induced drag. Axes: x forward, y to the right, z down.
+@INFORMATION {
+    @TITLE {"Propeller airplane: wakes of the propeller, the wing and the tail"}
+    @TITLE_KO {"프로펠러 비행기: 프로펠러, 날개, 꼬리날개 후류의 상호작용"}
+    @DESCRIPTION {"The propeller turns in front of the flexible wing. Its slipstream passes the wing, and the wake of"
+                  "the wing passes the tail. The analyses give the loads, the deflections and the wakes."}
+    @DESCRIPTION_KO {"탄성 날개 앞에서 프로펠러가 회전한다. 프로펠러 후류가 날개를 지나고 날개 후류가 꼬리날개를 지난다."
+                     "각 면의 공기력, 변형, 후류 형상을 구한다."}
+    @RUN_TIME {10}
+    @INPUT {V}    { @LABEL {"Airspeed"} @LABEL_KO {"비행 속도"} @UNIT {"m/s"} }
+    @INPUT {REVS} { @LABEL {"Propeller revolutions of the time analysis"} @LABEL_KO {"시간 해석의 프로펠러 회전 수"} }
+}
+@PARAMETERS {
+    @V       {70}                       ! airspeed [m/s]
+    @ALPHA   {4 * DEG}                  ! angle of attack of the body
+    @RHO     {1.225}                    ! air density [kg/m^3]
+    @SOUND   {340.3}                    ! speed of sound [m/s]
+    @W_PROP  {1800 * RPM}               ! propeller speed [rad/s]
+    @PITCH   {28 * DEG}                 ! pitch of the blades at 0.75 R
+    @REVS    {8}                        ! revolutions of the time analysis
+    @T_REV   {2 * PI / W_PROP}
+    @TWIST75 {atan(V / (W_PROP * 0.825))}
+}
+@ENVIRONMENT {                          ! axes that move with the airplane; the air is at rest
+    @FRAME_VELOCITY {V * cos(ALPHA), 0, V * sin(ALPHA)}
+    @GRAVITY {-9.80665 * sin(ALPHA), 0, 9.80665 * cos(ALPHA)}
+}
+
+@NODE_DEFINITION {
+    @NODE_NAME {BODY} { @POSITION {0, 0, 0} }
+    @NODE_NAME {WING_ROOT} { @POSITION {0, 0, 0} }
+    @NODE_NAME {WING_TIP_R} { @POSITION {0, 6, -0.3} }
+    @NODE_NAME {WING_TIP_L} { @POSITION {0, -6, -0.3} }
+    @NODE_NAME {TAIL_ROOT} { @POSITION {-5.5, 0, -0.5} }
+    @NODE_NAME {TAIL_TIP_R} { @POSITION {-5.5, 2, -0.5} }
+    @NODE_NAME {TAIL_TIP_L} { @POSITION {-5.5, -2, -0.5} }
+    @NODE_NAME {HUB} { @POSITION {2, 0, 0} }
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {WING} {
+        @AXIAL_STIFFNESS {3e8} @SHEAR_STIFFNESS {8e7, 8e7} @TORSIONAL_STIFFNESS {1.5e6}
+        @BENDING_STIFFNESS {2e6, 3e7} @MASS_PER_LENGTH {18} @MASS_MOMENTS_OF_INERTIA {0.05, 1}
+    }
+    @SECTION_NAME {TAIL} {
+        @AXIAL_STIFFNESS {1e8} @SHEAR_STIFFNESS {3e7, 3e7} @TORSIONAL_STIFFNESS {2e5}
+        @BENDING_STIFFNESS {2e5, 3e6} @MASS_PER_LENGTH {8} @MASS_MOMENTS_OF_INERTIA {0.01, 0.2}
+    }
+    @SECTION_NAME {BLADE} {
+        @AXIAL_STIFFNESS {1e8} @SHEAR_STIFFNESS {4e7, 4e7} @TORSIONAL_STIFFNESS {4e4}
+        @BENDING_STIFFNESS {3e4, 6e5} @MASS_PER_LENGTH {4} @MASS_MOMENTS_OF_INERTIA {0.0005, 0.008}
+        @STRUCTURAL_DAMPING {0.0001}
+    }
+}
+@BEAM_DEFINITION {                      ! right side from the root to the tip, left side from the tip to the root
+    @BEAM_NAME {WING_R} {
+        @NODES {WING_ROOT, WING_TIP_R} @NUMBER_OF_ELEMENTS {8} @ORIENTATION {1, 0, 0} @SECTION_NAME {WING}
+    }
+    @BEAM_NAME {WING_L} {
+        @NODES {WING_TIP_L, WING_ROOT} @NUMBER_OF_ELEMENTS {8} @ORIENTATION {1, 0, 0} @SECTION_NAME {WING}
+    }
+    @BEAM_NAME {TAIL_R} {
+        @NODES {TAIL_ROOT, TAIL_TIP_R} @NUMBER_OF_ELEMENTS {4} @ORIENTATION {1, 0, 0} @SECTION_NAME {TAIL}
+    }
+    @BEAM_NAME {TAIL_L} {
+        @NODES {TAIL_TIP_L, TAIL_ROOT} @NUMBER_OF_ELEMENTS {4} @ORIENTATION {1, 0, 0} @SECTION_NAME {TAIL}
+    }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {HUB} { @NODE_NAME {HUB} @MASS {8} @INERTIA {0.1, 0.08, 0.08} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {HOLD} { @JOINT_TYPE {CLAMP} @NODES {GROUND, BODY} }
+    @JOINT_NAME {WING} { @JOINT_TYPE {CLAMP} @NODES {BODY, WING_ROOT} }
+    @JOINT_NAME {TAIL} { @JOINT_TYPE {CLAMP} @NODES {BODY, TAIL_ROOT} }
+    @JOINT_NAME {SHAFT} {
+        @JOINT_TYPE {REVOLUTE} @NODES {BODY, HUB} @AXIS {1, 0, 0} @PRESCRIBED_ROTATION {W_PROP * t}
+    }
+}
+
+@AIRFOIL_DEFINITION { @AIRFOIL_NAME {PLATE} { @FILES {../tests/data/flat_plate.c81} } }
+@WING_DEFINITION {
+    @WING_NAME {WING_R} {
+        @BEAMS {WING_R} @AIRFOIL_NAME {PLATE} @NUMBER_OF_STATIONS {16} @PITCH {2 * DEG}
+        @CHORD {0, 1.2, 1, 0.8} @AIR_DENSITY {RHO} @SPEED_OF_SOUND {SOUND}
+        @UNSTEADY_AIRLOADS {YES} @INFLOW {FREE_WAKE}
+    }
+    @WING_NAME {WING_L} {
+        @BEAMS {WING_L} @AIRFOIL_NAME {PLATE} @NUMBER_OF_STATIONS {16} @PITCH {2 * DEG}
+        @CHORD {0, 0.8, 1, 1.2} @AIR_DENSITY {RHO} @SPEED_OF_SOUND {SOUND}
+        @UNSTEADY_AIRLOADS {YES} @INFLOW {FREE_WAKE}
+    }
+    @WING_NAME {TAIL_R} {
+        @BEAMS {TAIL_R} @AIRFOIL_NAME {PLATE} @NUMBER_OF_STATIONS {8} @PITCH {-2 * DEG}
+        @CHORD {0, 0.8, 1, 0.8} @AIR_DENSITY {RHO} @SPEED_OF_SOUND {SOUND}
+        @UNSTEADY_AIRLOADS {YES} @INFLOW {FREE_WAKE} @WAKE_LENGTH {12}
+    }
+    @WING_NAME {TAIL_L} {
+        @BEAMS {TAIL_L} @AIRFOIL_NAME {PLATE} @NUMBER_OF_STATIONS {8} @PITCH {-2 * DEG}
+        @CHORD {0, 0.8, 1, 0.8} @AIR_DENSITY {RHO} @SPEED_OF_SOUND {SOUND}
+        @UNSTEADY_AIRLOADS {YES} @INFLOW {FREE_WAKE} @WAKE_LENGTH {12}
+    }
+}
+@PROPELLER_DEFINITION {
+    @PROPELLER_NAME {PROP} {
+        @HUB_NODE {HUB} @AXIS {1, 0, 0} @NUMBER_OF_BLADES {3} @RADIUS {1.1} @ROOT_RADIUS {0.2}
+        @ELEMENTS_PER_BLADE {4} @STATIONS_PER_ELEMENT {3} @SECTIONS {0, BLADE, 1.1, BLADE}
+        @AIRFOIL_NAME {PLATE} @AIR_DENSITY {RHO} @SPEED_OF_SOUND {SOUND} @PITCH {PITCH}
+        @CHORD {0.2, 0.14, 0.6, 0.18, 1.1, 0.09}      ! radius [m], chord [m]
+        @TWIST {                                      ! twist of a helix of constant pitch, relative to 0.75 R
+            0.2, atan(V / (W_PROP * 0.2)) - TWIST75, 0.35, atan(V / (W_PROP * 0.35)) - TWIST75,
+            0.5, atan(V / (W_PROP * 0.5)) - TWIST75, 0.7, atan(V / (W_PROP * 0.7)) - TWIST75,
+            0.9, atan(V / (W_PROP * 0.9)) - TWIST75, 1.1, atan(V / (W_PROP * 1.1)) - TWIST75
+        }
+        @INFLOW {FREE_WAKE} @WAKE_REVOLUTIONS {4} @WAKE_STEPS_PER_REVOLUTION {24}
+    }
+}
+@INITIAL_MOTION_DEFINITION {            ! velocities in the air at rest: that of the airplane and the rotation
+    @INITIAL_MOTION_NAME {SPIN} {
+        @OBJECTS {HUB, PROP} @CENTER {2, 0, 0} @ANGULAR_VELOCITY {W_PROP, 0, 0}
+        @VELOCITY {V * cos(ALPHA), 0, V * sin(ALPHA)}
+    }
+}
+
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {WING_R} { @SENSOR_TYPE {WING} @OBJECT_NAME {WING_R} }
+    @SENSOR_NAME {WING_L} { @SENSOR_TYPE {WING} @OBJECT_NAME {WING_L} }
+    @SENSOR_NAME {TAIL_R} { @SENSOR_TYPE {WING} @OBJECT_NAME {TAIL_R} }
+    @SENSOR_NAME {TAIL_L} { @SENSOR_TYPE {WING} @OBJECT_NAME {TAIL_L} }
+    @SENSOR_NAME {PROP} { @SENSOR_TYPE {ROTOR} @OBJECT_NAME {PROP} }
+    @SENSOR_NAME {TIP_R} { @SENSOR_TYPE {DISPLACEMENT} @OBJECT_NAME {WING_TIP_R} @COMPONENTS {3} }
+    @SENSOR_NAME {DOWNWASH} { @SENSOR_TYPE {WAKE_VELOCITY} @OBJECT_NAME {TAIL_TIP_R} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {REST} { @ANALYSIS_TYPE {STATIC} @WITHOUT_AIRLOADS {PROP} }     ! deflections of wing and tail
+    @ANALYSIS_NAME {RUN} {                                                         ! from these deflections
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {5 * DEG / W_PROP} @FINAL_TIME {REVS * T_REV} @INITIAL_MOTIONS {YES}
+        @JACOBIAN_UPDATE {AS_NEEDED} @WAKE_FILE {YES}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {THRUST} {
+        @FILE_NAME {RUN} @COLUMN {PROP.thrust} @VALUE {MEAN} @LAST_PART {T_REV} @UNIT {"N"}
+        @LABEL {"Thrust of the propeller, last revolution"} @LABEL_KO {"프로펠러 추력, 마지막 1회전"}
+    }
+    @RESULT_NAME {TORQUE} {
+        @FILE_NAME {RUN} @COLUMN {PROP.torque} @VALUE {MEAN} @LAST_PART {T_REV} @UNIT {"N m"}
+        @LABEL {"Torque of the propeller, last revolution"} @LABEL_KO {"프로펠러 토크, 마지막 1회전"}
+    }
+    @RESULT_NAME {LIFT_R} {
+        @FILE_NAME {RUN} @COLUMN {WING_R.F3} @VALUE {MEAN} @LAST_PART {T_REV} @SCALE {-1} @UNIT {"N"}
+        @LABEL {"Lift of the right wing, last revolution"} @LABEL_KO {"오른쪽 날개 양력, 마지막 1회전"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {LIFT} {
+        @FILE_NAME {RUN} @TITLE {"Lift of the wing halves"} @TITLE_KO {"좌우 날개의 양력"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Lift [N]"} @Y_LABEL_KO {"양력 [N]"}
+        @CURVE {WING_R.F3} { @LABEL {"Right"} @LABEL_KO {"오른쪽"} @SCALE {-1} }
+        @CURVE {WING_L.F3} { @LABEL {"Left"} @LABEL_KO {"왼쪽"} @SCALE {-1} }
+    }
+    @GRAPH_NAME {THRUST} {
+        @FILE_NAME {RUN} @TITLE {"Thrust of the propeller"} @TITLE_KO {"프로펠러 추력"}
+        @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Thrust [N]"} @Y_LABEL_KO {"추력 [N]"}
+        @CURVE {PROP.thrust} { @LABEL {"Thrust"} @LABEL_KO {"추력"} }
+    }
+}

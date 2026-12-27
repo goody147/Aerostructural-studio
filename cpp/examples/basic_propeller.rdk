@@ -1,0 +1,79 @@
+! basic_propeller.rdk - thrust, power and efficiency of a propeller at a flight condition.
+! The operating point finds the pitch for a thrust; the frame of the analysis turns with the propeller.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Propeller at a flight condition: pitch, power, efficiency"}
+    @TITLE_KO {"비행 조건의 프로펠러: 피치각, 동력, 효율"}
+    @DESCRIPTION {"A two-blade propeller with NACA 16-series airfoils at an altitude, an airspeed and a speed of"
+                  "rotation. The program finds the pitch for the wanted thrust, then the torque, the power and"
+                  "the efficiency."}
+    @DESCRIPTION_KO {"NACA 16계열 익형의 2엽 프로펠러를 주어진 고도, 비행 속도, 회전수에서 계산한다. 원하는 추력을 내는 피치각을 찾고 토크, 동력, 효율을 구한다."}
+    @RUN_TIME {1}
+    @INPUT {ALT} { @LABEL {"Altitude"} @LABEL_KO {"고도"} @UNIT {"m"} }
+    @INPUT {V_TAS} { @LABEL {"True airspeed"} @LABEL_KO {"진대기속도"} @UNIT {"m/s"} }
+    @INPUT {N_PROP} { @LABEL {"Propeller speed"} @LABEL_KO {"프로펠러 회전수"} @UNIT {"rpm"} }
+    @INPUT {THRUST} { @LABEL {"Thrust"} @LABEL_KO {"추력"} @UNIT {"N"} }
+    @INPUT {R_TIP} { @LABEL {"Tip radius"} @LABEL_KO {"끝 반경"} @UNIT {"m"} }
+    @INPUT {R_ROOT} { @LABEL {"Radius at which the blade begins"} @LABEL_KO {"블레이드가 시작하는 반경"} @UNIT {"m"} }
+}
+@PARAMETERS {
+    @ALT    {1500}     ! [m] USER: Altitude
+    @V_TAS  {60}       ! [m/s] USER: True airspeed
+    @N_PROP {2400}     ! [rpm] USER: Propeller speed
+    @THRUST {900}      ! [N] USER: Thrust
+    @R_TIP  {0.95}     ! [m] USER: Tip radius
+    @R_ROOT {0.19}     ! [m] USER: Radius at which the blade begins
+    @M_BLADE {2.5}     ! [kg/m] ASSUMED: Mass per length of a blade; aluminum
+}
+@FLIGHT_POINT_DEFINITION { @FLIGHT_POINT_NAME {FLIGHT} { @ALTITUDE {ALT} @TRUE_AIRSPEED {V_TAS} } }
+! @THRUST, @POWER {W} or @TORQUE: the pitch is found; @PITCH {24 * DEG}: the thrust is found
+@PROPELLER_POINT_DEFINITION {
+    @PROPELLER_POINT_NAME {TRIM} { @PROPELLER_NAME {PROP} @SPEED {N_PROP * RPM} @THRUST {THRUST} }
+}
+! points.csv holds TRIM_pitch [rad], TRIM_thrust, TRIM_torque, TRIM_power [W], TRIM_efficiency, TRIM_advance_ratio
+@ENVIRONMENT { @FRAME_ANGULAR_VELOCITY {N_PROP * RPM, 0, 0} }
+@SECTION_DEFINITION {                    ! stiff blades: the deformation has no effect on the performance
+    @SECTION_NAME {BLADE} {
+        @AXIAL_STIFFNESS {1e9} @SHEAR_STIFFNESS {3e8, 3e8} @TORSIONAL_STIFFNESS {1e6} @BENDING_STIFFNESS {1e6, 1e7}
+        @MASS_PER_LENGTH {M_BLADE} @MASS_MOMENTS_OF_INERTIA {1e-5, 1e-3}
+    }
+}
+@AIRFOIL_DEFINITION {                    ! NACA 16-series, lift coefficient 0.3, thickness ratios 6 to 21 percent
+    @AIRFOIL_NAME {NACA16} {
+        @FILES {naca16_306.c81, naca16_309.c81, naca16_312.c81, naca16_315.c81, naca16_321.c81}
+        @THICKNESS_RATIOS {6, 9, 12, 15, 21}
+    }
+}
+@PROPELLER_DEFINITION {                  ! tables of pairs: radius [m], value; the twist is zero at 0.75 R
+    @PROPELLER_NAME {PROP} {
+        @AXIS {1, 0, 0} @NUMBER_OF_BLADES {2} @RADIUS {R_TIP} @ROOT_RADIUS {R_ROOT} @SECTION_NAME {BLADE}
+        @AIRFOIL_NAME {NACA16} @INFLOW {ANNULUS}
+        @AIR_DENSITY {FLIGHT_density} @SPEED_OF_SOUND {FLIGHT_speed_of_sound} @AIR_VELOCITY {-V_TAS, 0, 0}
+        @CHORD {0.19, 0.12, 0.48, 0.15, 0.95, 0.08}
+        @TWIST {0.19, 34 * DEG, 0.48, 12 * DEG, 0.7125, 0, 0.95, -6 * DEG}
+        @THICKNESS_RATIO {0.19, 21, 0.48, 12, 0.95, 6}
+        @PITCH {TRIM_pitch}
+    }
+}
+@SENSOR_DEFINITION { @SENSOR_NAME {PROP} { @SENSOR_TYPE {ROTOR} @OBJECT_NAME {PROP} } }     ! thrust, torque
+! For a change with time (@PITCH_SCHEDULE {time function} in place of @PITCH) a TIME analysis comes after this one and
+! starts from its steady state.
+@ANALYSIS_DEFINITION { @ANALYSIS_NAME {CRUISE} { @ANALYSIS_TYPE {STATIC} @LOAD_STEPS {4} } }
+! Several speeds or pitches: @PARAMETER_STUDY { @PARAMETER {V_TAS} @VALUES {40, 50, 60} }
+! The propeller of the TPE331: read the example models/tpe331_drive_train, its tables stand in @PROPELLER_DEFINITION
+! {PROP}.
+@RESULT_DEFINITION {
+    @RESULT_NAME {PITCH} {
+        @FILE_NAME {points} @COLUMN {TRIM_pitch} @VALUE {LAST} @SCALE {1 / DEG} @UNIT {"°"}
+        @LABEL {"Pitch at 75 % of the radius"} @LABEL_KO {"75 % 반경의 피치각"}
+    }
+    @RESULT_NAME {POWER} {
+        @FILE_NAME {points} @COLUMN {TRIM_power} @VALUE {LAST} @SCALE {1e-3} @UNIT {"kW"} @LABEL {"Shaft power"}
+            @LABEL_KO {"축동력"}
+    }
+    @RESULT_NAME {EFFICIENCY} {
+        @FILE_NAME {points} @COLUMN {TRIM_efficiency} @VALUE {LAST} @SCALE {100} @UNIT {"%"} @LABEL {"Efficiency"}
+            @LABEL_KO {"효율"}
+    }
+}

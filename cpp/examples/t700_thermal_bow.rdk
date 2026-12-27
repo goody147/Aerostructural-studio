@@ -1,0 +1,48 @@
+! t700_thermal_bow.rdk - thermal bow of the gas generator of a T700-class turboshaft engine
+! while it cools at rest after a shutdown.
+
+@INFORMATION {
+    @TITLE {"T700 gas generator: thermal bow after a shutdown"}
+    @TITLE_KO {"T700 가스 발생기: 정지 후 열굽힘"}
+    @DESCRIPTION {"The gas generator stops at ground idle and cools at rest. The warm air collects above the rotor,"
+                  "the top stays hotter than the bottom, and the rotor bends. The analysis gives the bow against"
+                  "time, the clearances that it takes, and the vibration if the rotor starts again."}
+    @DESCRIPTION_KO {"지상 아이들에서 정지한 가스 발생기가 멈춘 채로 식는다. 더운 공기가 위로 모여 회전자 위쪽이 더 늦게 식고 회전자가"
+                     "휜다. 시간에 따른 열굽힘, 간극 여유, 재기동 시 진동을 구한다."}
+    @RUN_TIME {20}
+    @INPUT {FUEL_LB_HR} { @LABEL {"Fuel flow before the shutdown"} @LABEL_KO {"정지 전 연료 유량"} @UNIT {"lb/hr"} }
+    @INPUT {HOURS}      { @LABEL {"Duration of the cooling"} @LABEL_KO {"냉각 시간"} @UNIT {"h"} }
+    @INPUT {T_AMB}      { @LABEL {"Ambient temperature"} @LABEL_KO {"대기 온도"} @UNIT {"°C"} }
+    @INPUT {H_SCALE}    { @LABEL {"Factor of the running heat transfer"} @LABEL_KO {"운전 중 열전달 계수 배율"} }
+}
+@PARAMETERS {
+    @HOURS {3}                ! duration of the cooling [h]
+}
+@INCLUDE {models/t700_cooling.rdk}
+
+@ANALYSIS_DEFINITION {
+    ! STAGNANT_CAP is the flow form of the annuli that gives the upper estimate of the bow, CELLULAR the other one
+    @ANALYSIS_NAME {COOLING} {
+        @ANALYSIS_TYPE {THERMAL_BOW} @FLOW_FORM {STAGNANT_CAP}
+        @END_TIME {HOURS * 3600} @TIME_STEP {30} @OUTPUT_EVERY {2}
+        @CLEARANCE {compressor_stage_1, 0.2247, 0.4e-3}
+        @CLEARANCE {impeller, 0.479, 0.5e-3}
+        @CLEARANCE {turbine_stage_2, 0.76, 0.6e-3}
+        @SPEED_RANGE {500 * RPM, 49000 * RPM, 195}          ! response of the bowed rotor when it starts again
+        @REFINE_PEAKS {YES}                                   ! and the peaks between these speeds
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {BOW} {
+        @FILE_NAME {COOLING_summary} @COLUMN {bow_peak} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"Largest bow"} @LABEL_KO {"최대 열굽힘"}
+    }
+    @RESULT_NAME {BOW_TIME} {
+        @FILE_NAME {COOLING_summary} @COLUMN {time} @SCALE {1 / 60} @UNIT {"min"}
+        @LABEL {"Time of the largest bow after the shutdown"} @LABEL_KO {"최대 열굽힘 시각(정지 후)"}
+    }
+    @RESULT_NAME {TOP_BOTTOM} {
+        @FILE_NAME {COOLING_history} @COLUMN {top_bottom_max} @VALUE {MAXIMUM} @UNIT {"K"}
+        @LABEL {"Largest temperature difference between top and bottom"} @LABEL_KO {"상하 최대 온도차"}
+    }
+}

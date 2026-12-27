@@ -1,0 +1,80 @@
+! Shaft with a disk at standstill on two bearings, with a heavy damper to the ground at every inner station: the
+! eigenvalues nearest to zero are real, and the sparse solver computes more eigenvalues until it holds the whirl
+! modes asked for (written by tests/ref_lateral.py together with tests/ref_lateral.txt; checked by t_lat).
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {steel} { @YOUNG_MODULUS {200000000000.0} @POISSON_RATIO {0.3} @DENSITY {7850.0} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {SHAFT} {
+        @SPEED_RATIO {1.0} @ELEMENT_LENGTH {0.1} @ROLE {rotor}
+        @SEGMENT { @X {0.0, 1.0} @MATERIAL_NAME {steel} @AREA {0.001963495408493621}
+                   @INERTIA {3.067961575771283e-07} @POLAR_INERTIA {6.135923151542566e-07} @SHEAR_COEFFICIENT {0.9} }
+    }
+}
+@DISK_DEFINITION {
+    @DISK_NAME {DISK} { @LOCATION {SHAFT, 0.3} @MASS {20.0} @TRANSVERSE_INERTIA {0.2} @POLAR_INERTIA {0.4} }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {A} {
+        @POINT_A {SHAFT, 0.0} @POINT_B {GROUND}
+        @STIFFNESS {10000000.0, 13000000.0}
+    }
+    @LINK_NAME {B} {
+        @POINT_A {SHAFT, 1.0} @POINT_B {GROUND}
+        @STIFFNESS {10000000.0, 13000000.0}
+    }
+    @LINK_NAME {C1} {
+        @POINT_A {SHAFT, 0.1} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C2} {
+        @POINT_A {SHAFT, 0.2} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C3} {
+        @POINT_A {SHAFT, 0.3} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C4} {
+        @POINT_A {SHAFT, 0.4} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C5} {
+        @POINT_A {SHAFT, 0.5} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C6} {
+        @POINT_A {SHAFT, 0.6} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C7} {
+        @POINT_A {SHAFT, 0.7} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C8} {
+        @POINT_A {SHAFT, 0.8} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+    @LINK_NAME {C9} {
+        @POINT_A {SHAFT, 0.9} @POINT_B {GROUND}
+        @DAMPING {200000.0, 280000.0}
+    }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {EIG_S} {
+        @ANALYSIS_TYPE {MODE_SHAPES}
+        @SPEED {0.0 * RPM}
+        @NUMBER_OF_MODES {4}
+        @MINIMUM_FREQUENCY {1.0}
+        @EIGEN_SOLVER {SPARSE}
+        @ENERGY_SHARES {NO}
+    }
+    @ANALYSIS_NAME {EIG_D} {
+        @ANALYSIS_TYPE {MODE_SHAPES}
+        @SPEED {0.0 * RPM}
+        @NUMBER_OF_MODES {4}
+        @MINIMUM_FREQUENCY {1.0}
+        @EIGEN_SOLVER {DENSE}
+        @ENERGY_SHARES {NO}
+    }
+}

@@ -1,0 +1,87 @@
+! simple_rotor.rdk - start here: a shaft with one disk on two bearings.
+!
+! The deck is a template for a rotor of your own. A deck consists of blocks. The names of the blocks begin with @, the
+! values stand in braces, and the text after an exclamation mark is a comment. Units are m, kg, s, N, Pa and rad;
+! RPM converts rpm into rad/s, and DEG converts degrees into rad. The manual is cpp/doc/INPUT.md.
+
+@INFORMATION {                  ! texts and input fields of the start page
+    @TITLE {"Start here: shaft with a disk on two bearings"}
+    @TITLE_KO {"첫 예제: 원판이 달린 축과 베어링 2개"}
+    @DESCRIPTION {"A steel shaft with a disk turns in two bearings. The analyses give the whirl frequencies against the"
+                  "speed, the critical speeds, and the vibration that results from the unbalance of the disk."}
+    @DESCRIPTION_KO {"원판이 달린 강철 축이 두 베어링에서 회전한다. 회전수에 따른 휘돌림 주파수, 위험속도,"
+                     "원판 불평형에 의한 진동을 구한다."}
+    @RUN_TIME {1}
+    @INPUT {SHAFT_D}   { @LABEL {"Diameter of the shaft"} @LABEL_KO {"축 지름"} @UNIT {"mm"} }
+    @INPUT {SPAN}      { @LABEL {"Distance between the bearings"} @LABEL_KO {"베어링 간격"} @UNIT {"mm"} }
+    @INPUT {DISK_X}    { @LABEL {"Distance of the disk from bearing 1"} @LABEL_KO {"1번 베어링과 원판의 거리"} @UNIT {"mm"} }
+    @INPUT {DISK_D}    { @LABEL {"Diameter of the disk"} @LABEL_KO {"원판 지름"} @UNIT {"mm"} }
+    @INPUT {DISK_W}    { @LABEL {"Width of the disk"} @LABEL_KO {"원판 폭"} @UNIT {"mm"} }
+    @INPUT {K_BEARING} { @LABEL {"Stiffness of each bearing"} @LABEL_KO {"베어링 강성"} @UNIT {"N/m"} }
+    @INPUT {C_BEARING} { @LABEL {"Damping of each bearing"} @LABEL_KO {"베어링 감쇠"} @UNIT {"N s/m"} }
+    @INPUT {ECC}       { @LABEL {"Eccentricity of the disk"} @LABEL_KO {"원판 편심"} @UNIT {"µm"} }
+    @INPUT {RPM_MAX}   { @LABEL {"Largest speed"} @LABEL_KO {"최대 회전수"} @UNIT {"rpm"} }
+}
+
+@PARAMETERS {
+    @SHAFT_D   {20}             ! [mm]
+    @SPAN      {540}            ! [mm]
+    @DISK_X    {200}            ! [mm]
+    @DISK_D    {150}            ! [mm]
+    @DISK_W    {25}             ! [mm]
+    @K_BEARING {1e6}            ! bearing with its elastic support [N/m]
+    @C_BEARING {500}            ! [N s/m]
+    @ECC       {10}             ! distance of the center of mass of the disk from the axis [micrometer]
+    @RPM_MAX   {12000}          ! [rpm]
+
+    @END       {0.03}           ! length of the shaft beyond each bearing [m]
+    @X1        {END}            ! positions along the shaft [m]
+    @X2        {END + SPAN / 1000}
+    @XD        {END + DISK_X / 1000}
+    @DISK_MASS {7850 * PI / 4 * (DISK_D / 1000)^2 * DISK_W / 1000}                  ! [kg]
+}
+
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {2.06e11} @POISSON_RATIO {0.3} @DENSITY {7850} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROTOR} {
+        @SPEED_RATIO {1} @ELEMENT_LENGTH {0.02} @MATERIAL_NAME {STEEL}
+        @SEGMENT { @X {0, X2 + END} @OUTER_DIAMETER {SHAFT_D / 1000} }            ! one line for each step of the shaft
+    }
+}
+@DISK_DEFINITION {
+    @DISK_NAME {DISK} {
+        @LOCATION {ROTOR, XD} @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {DISK_D / 1000} @WIDTH {DISK_W / 1000}
+    }
+}
+@LINK_DEFINITION {                                                                  ! springs and dampers to the ground
+    @LINK_NAME {BEARING_1} { @POINT_A {ROTOR, X1} @STIFFNESS {K_BEARING} @DAMPING {C_BEARING} }
+    @LINK_NAME {BEARING_2} { @POINT_A {ROTOR, X2} @STIFFNESS {K_BEARING} @DAMPING {C_BEARING} }
+}
+@UNBALANCE_DEFINITION {
+    @UNBALANCE_NAME {DISK_UNBALANCE} { @LOCATION {ROTOR, XD} @UNBALANCE {DISK_MASS * ECC * 1e-6} }        ! [kg m]
+}
+
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {CAMPBELL} {                 ! whirl frequencies against the speed
+        @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0, RPM_MAX * RPM, 25} @NUMBER_OF_MODES {8} @ORDERS {1}
+    }
+    @ANALYSIS_NAME {UNBALANCE} {                ! vibration against the speed
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @REFINE_PEAKS {YES}
+        @SPEED_RANGE {100 * RPM, RPM_MAX * RPM, 477}
+    }
+    @ANALYSIS_NAME {CRITICAL} {                 ! speeds of the largest vibration
+        @ANALYSIS_TYPE {CRITICAL_SPEEDS} @SPEED_RANGE {100 * RPM, RPM_MAX * RPM, 477} @REFINE_PEAKS {YES}
+    }
+}
+@RESULT_DEFINITION {                            ! single values for the overview of the results
+    @RESULT_NAME {ORBIT} {
+        @FILE_NAME {UNBALANCE} @COLUMN {D:DISK.major} @VALUE {MAXIMUM} @SCALE {1e3} @UNIT {"mm"}
+        @LABEL {"Largest whirl radius of the disk"} @LABEL_KO {"원판의 최대 휘돌림 반경"}
+    }
+    @RESULT_NAME {BEARING_FORCE} {
+        @FILE_NAME {UNBALANCE} @COLUMN {F:BEARING_1.major} @VALUE {MAXIMUM} @UNIT {"N"}
+        @LABEL {"Largest force of bearing 1"} @LABEL_KO {"1번 베어링의 최대 하중"}
+    }
+}

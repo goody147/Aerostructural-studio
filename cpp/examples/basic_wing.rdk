@@ -1,0 +1,90 @@
+! basic_wing.rdk - lift, induced drag and deformation of a wing in steady flight, with its vortex wake.
+! Axes: x forward, y to the right, z down. The frame moves with the airplane along x: lift = -F3, drag = -F1.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Wing in steady flight: lift, induced drag, bending"}
+    @TITLE_KO {"정상 비행하는 날개: 양력, 유도항력, 굽힘"}
+    @DESCRIPTION {"A tapered, elastic wing flies at a given speed and angle of attack. The analysis with the"
+                  "vortex wake gives the lift, the induced drag, the moment at the root and the deflection of"
+                  "the tip."}
+    @DESCRIPTION_KO {"테이퍼가 있는 탄성 날개가 주어진 속도와 받음각으로 난다. 와류 후류를 넣은 해석으로 양력, 유도항력, 뿌리 모멘트, 끝 처짐을 구한다."}
+    @RUN_TIME {1}
+    @INPUT {SPAN} { @LABEL {"Span"} @LABEL_KO {"스팬"} @UNIT {"m"} }
+    @INPUT {C_ROOT} { @LABEL {"Chord at the root"} @LABEL_KO {"뿌리 시위"} @UNIT {"m"} }
+    @INPUT {C_TIP} { @LABEL {"Chord at the tip"} @LABEL_KO {"끝 시위"} @UNIT {"m"} }
+    @INPUT {V_TAS} { @LABEL {"True airspeed"} @LABEL_KO {"비행 속도"} @UNIT {"m/s"} }
+    @INPUT {ALPHA} { @LABEL {"Angle of attack"} @LABEL_KO {"받음각"} @UNIT {"°"} }
+    @INPUT {EI_FLAP} { @LABEL {"Bending stiffness out of the plane of the wing"} @LABEL_KO {"면외 굽힘강성"} @UNIT {"N m²"} }
+    @INPUT {EI_LAG} { @LABEL {"Bending stiffness in the plane of the wing"} @LABEL_KO {"면내 굽힘강성"} @UNIT {"N m²"} }
+    @INPUT {GJ_WING} { @LABEL {"Torsional stiffness"} @LABEL_KO {"비틀림 강성"} @UNIT {"N m²"} }
+    @INPUT {M_WING} { @LABEL {"Mass per length"} @LABEL_KO {"단위 길이당 질량"} @UNIT {"kg/m"} }
+    @INPUT {RHO} { @LABEL {"Density of the air"} @LABEL_KO {"공기 밀도"} @UNIT {"kg/m³"} }
+}
+@PARAMETERS {
+    @SPAN    {9}       ! [m] USER: Span
+    @C_ROOT  {1.3}     ! [m] USER: Chord at the root
+    @C_TIP   {0.8}     ! [m] USER: Chord at the tip
+    @V_TAS   {50}      ! [m/s] USER: True airspeed
+    @ALPHA   {3}       ! [deg] USER: Angle of attack
+    @EI_FLAP {2.5e5}   ! [N m2] USER: Bending stiffness out of the plane of the wing
+    @EI_LAG  {2.5e6}   ! [N m2] USER: Bending stiffness in the plane of the wing
+    @GJ_WING {1.5e5}   ! [N m2] USER: Torsional stiffness
+    @M_WING  {8}       ! [kg/m] USER: Mass per length
+    @RHO     {1.225}   ! [kg/m3] ASSUMED: Density of the air; sea level
+}
+@ENVIRONMENT { @FRAME_VELOCITY {V_TAS, 0, 0} }     ! flight along +x in air at rest: behind is -x, above is -z
+@SECTION_DEFINITION {
+    @SECTION_NAME {WING} {
+        @AXIAL_STIFFNESS {1e8} @SHEAR_STIFFNESS {3e7, 3e7} @TORSIONAL_STIFFNESS {GJ_WING}
+            @BENDING_STIFFNESS {EI_FLAP, EI_LAG}
+        @MASS_PER_LENGTH {M_WING} @MASS_MOMENTS_OF_INERTIA {0.02, 0.5}
+    }
+}   ! a rigid wing: all stiffnesses 1e12
+@NODE_DEFINITION {
+    @NODE_NAME {ROOT}  { @POSITION {0, 0, 0} }
+    @NODE_NAME {RIGHT} { @POSITION {0, SPAN / 2, 0} }
+    @NODE_NAME {LEFT}  { @POSITION {0, -SPAN / 2, 0} }
+}
+@BEAM_DEFINITION {  ! the right half from the root to the tip, the left half from the tip to the root
+    @BEAM_NAME {RIGHT} { @NODES {ROOT, RIGHT} @NUMBER_OF_ELEMENTS {8} @ORIENTATION {1, 0, 0} @SECTION_NAME {WING} }
+    @BEAM_NAME {LEFT}  { @NODES {LEFT, ROOT}  @NUMBER_OF_ELEMENTS {8} @ORIENTATION {1, 0, 0} @SECTION_NAME {WING} }
+}
+@JOINT_DEFINITION { @JOINT_NAME {HOLD} { @JOINT_TYPE {CLAMP} @NODES {GROUND, ROOT} } }
+@AIRFOIL_DEFINITION { @AIRFOIL_NAME {THIN} { @FILES {flat_plate.c81} } }     ! lift slope 2 pi, no drag, no moment
+@WING_DEFINITION {                       ! tables of pairs: position 0 to 1 along the beam, value
+    ! wake of vortices: with @WAKE_GEOMETRY {RIGID} it lies along the undisturbed flow; with {FREE}, the default, the
+    ! induced velocities move it as well (a free wake). Both take a static analysis
+    @WING_NAME {RIGHT} {
+        @BEAMS {RIGHT} @AIRFOIL_NAME {THIN} @NUMBER_OF_STATIONS {16} @CHORD {0, C_ROOT, 1, C_TIP}
+        @PITCH {ALPHA * DEG}             ! the angle of attack is the incidence of the wing in the frame
+        @AIR_DENSITY {RHO} @INFLOW {FREE_WAKE} @WAKE_GEOMETRY {RIGID}
+    }
+    @WING_NAME {LEFT} {
+        @BEAMS {LEFT} @AIRFOIL_NAME {THIN} @NUMBER_OF_STATIONS {16} @CHORD {0, C_TIP, 1, C_ROOT}
+        @PITCH {ALPHA * DEG}
+        @AIR_DENSITY {RHO} @INFLOW {FREE_WAKE} @WAKE_GEOMETRY {RIGID}
+    }
+}
+@SENSOR_DEFINITION {
+    ! holds the whole wing: F3 = lift, F1 = induced drag
+    @SENSOR_NAME {HOLD}  { @SENSOR_TYPE {REACTION} @OBJECT_NAME {HOLD} }
+    ! airloads of the right half: F3 = -lift, F1 = -drag; M1 at the root
+    @SENSOR_NAME {RIGHT} { @SENSOR_TYPE {WING} @OBJECT_NAME {RIGHT} }
+    @SENSOR_NAME {TIP}   { @SENSOR_TYPE {DISPLACEMENT} @OBJECT_NAME {RIGHT} }
+}
+! For a change with time (a gust) a TIME analysis comes after this one and starts from its steady state.
+@ANALYSIS_DEFINITION { @ANALYSIS_NAME {FLIGHT} { @ANALYSIS_TYPE {STATIC} } }
+@RESULT_DEFINITION {
+    @RESULT_NAME {LIFT} {
+        @FILE_NAME {FLIGHT} @COLUMN {HOLD.F3} @VALUE {LAST} @UNIT {"N"} @LABEL {"Lift"} @LABEL_KO {"양력"}
+    }
+    @RESULT_NAME {DRAG} {
+        @FILE_NAME {FLIGHT} @COLUMN {HOLD.F1} @VALUE {LAST} @UNIT {"N"} @LABEL {"Induced drag"} @LABEL_KO {"유도항력"}
+    }
+    @RESULT_NAME {TIP_UP} {
+        @FILE_NAME {FLIGHT} @COLUMN {TIP.u3} @VALUE {LAST} @SCALE {-1000} @UNIT {"mm"}
+            @LABEL {"Deflection of the tip, upward"}
+        @LABEL_KO {"날개 끝의 처짐(위 방향)"}
+    }
+}

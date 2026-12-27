@@ -1,0 +1,77 @@
+! basic_hover_rotor.rdk - thrust and power of a helicopter rotor in hover; the collective pitch for a thrust with @TRIM.
+! The analysis frame turns with the rotor about z; the thrust acts along +z.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Helicopter rotor in hover: collective pitch and power"}
+    @TITLE_KO {"제자리 비행하는 헬리콥터 로터: 콜렉티브 피치와 동력"}
+    @DESCRIPTION {"The program finds the collective pitch for the wanted thrust of a four-blade rotor (trim),"
+                  "then its torque and power with the induced velocity of momentum theory. The airfoil is ideal:"
+                  "no profile drag."}
+    @DESCRIPTION_KO {"4엽 로터가 원하는 추력을 내는 콜렉티브 피치각을 찾고(트림), 운동량 이론의 유도속도로 토크와 동력을 구한다. 익형은 이상적이며 형상 항력이 없다."}
+    @RUN_TIME {1}
+    @INPUT {R_TIP} { @LABEL {"Rotor radius"} @LABEL_KO {"로터 반경"} @UNIT {"m"} }
+    @INPUT {R_ROOT} { @LABEL {"Radius at which the blade begins"} @LABEL_KO {"블레이드가 시작하는 반경"} @UNIT {"m"} }
+    @INPUT {CHORD} { @LABEL {"Blade chord"} @LABEL_KO {"블레이드 시위"} @UNIT {"m"} }
+    @INPUT {N_BLADE} { @LABEL {"Number of blades"} @LABEL_KO {"블레이드 수"} }
+    @INPUT {TW_TIP} { @LABEL {"Twist at the tip relative to 0.75 R"} @LABEL_KO {"0.75 R에 대한 끝의 비틀림각"} @UNIT {"°"} }
+    @INPUT {N_ROTOR} { @LABEL {"Rotor speed"} @LABEL_KO {"로터 회전수"} @UNIT {"rpm"} }
+    @INPUT {THRUST} { @LABEL {"Thrust"} @LABEL_KO {"추력"} @UNIT {"N"} }
+    @INPUT {RHO} { @LABEL {"Density of the air"} @LABEL_KO {"공기 밀도"} @UNIT {"kg/m³"} }
+}
+@PARAMETERS {
+    @R_TIP   {5}       ! [m] USER: Rotor radius
+    @R_ROOT  {0.75}    ! [m] USER: Radius at which the blade begins
+    @CHORD   {0.3}     ! [m] USER: Blade chord
+    @N_BLADE {4}       ! [-] USER: Number of blades
+    @TW_TIP  {-8}      ! [deg] USER: Twist at the tip relative to 0.75 R; linear
+    @N_ROTOR {380}     ! [rpm] USER: Rotor speed
+    @THRUST  {20000}   ! [N] USER: Thrust
+    @RHO     {1.225}   ! [kg/m3] ASSUMED: Density of the air; sea level
+    @PITCH   {8}       ! [deg] SETTING: Start value of the pitch at 0.75 R, changed by the trim
+    @SLOPE   {TW_TIP * DEG / (0.25 * R_TIP)}
+}
+@TRIM {                                 ! leave this block out if the pitch is given: @PITCH then has the mark USER
+    @PARAMETERS {PITCH} @STEPS {0.5}
+    @ANALYSIS_NAME {HOVER} @SENSOR_VALUES {ROTOR.thrust} @TARGETS {THRUST} @TOLERANCES {1}
+}
+@ENVIRONMENT { @FRAME_ANGULAR_VELOCITY {0, 0, N_ROTOR * RPM} }
+@SECTION_DEFINITION {                   ! stiff blades: rigid for the performance
+    @SECTION_NAME {STIFF} {
+        @AXIAL_STIFFNESS {1e12} @SHEAR_STIFFNESS {1e12, 1e12} @TORSIONAL_STIFFNESS {1e12}
+            @BENDING_STIFFNESS {1e12, 1e12}
+        @MASS_PER_LENGTH {1} @MASS_MOMENTS_OF_INERTIA {1, 1}
+    }
+}
+@AIRFOIL_DEFINITION { @AIRFOIL_NAME {THIN} { @FILES {flat_plate.c81} } }     ! lift slope 2 pi, no profile drag
+@NODE_DEFINITION { @NODE_NAME {HUB} { @POSITION {0, 0, 0} @FIXED {YES} } }
+@PROPELLER_DEFINITION {                 ! tables of pairs: radius [m], value
+    @PROPELLER_NAME {ROTOR} {
+        @HUB_NODE {HUB} @AXIS {0, 0, 1} @NUMBER_OF_BLADES {N_BLADE} @RADIUS {R_TIP} @ROOT_RADIUS {R_ROOT}
+        @ELEMENTS_PER_BLADE {8} @SECTION_NAME {STIFF} @AIRFOIL_NAME {THIN} @AIR_DENSITY {RHO}
+        ! UNIFORM: one induced velocity of momentum theory; ANNULUS: one for each radius, with Prandtl's tip loss factor
+        ! (@TIP_LOSS {NO}: without it)
+        @INFLOW {UNIFORM}
+        @CHORD {R_ROOT, CHORD, R_TIP, CHORD}
+        @TWIST {R_ROOT, SLOPE * (R_ROOT - 0.75 * R_TIP), R_TIP, SLOPE * (R_TIP - 0.75 * R_TIP)}
+        @PITCH {PITCH * DEG}
+    }
+}
+! thrust, torque, power, inflow
+@SENSOR_DEFINITION { @SENSOR_NAME {ROTOR} { @SENSOR_TYPE {ROTOR} @OBJECT_NAME {ROTOR} } }
+! For a change with time a TIME analysis comes after this one and starts from its steady state.
+@ANALYSIS_DEFINITION { @ANALYSIS_NAME {HOVER} { @ANALYSIS_TYPE {STATIC} } }
+@RESULT_DEFINITION {
+    @RESULT_NAME {THRUST} { @FILE_NAME {HOVER} @COLUMN {ROTOR.thrust} @VALUE {LAST} @UNIT {"N"} @LABEL {"Thrust"}
+        @LABEL_KO {"추력"} }
+    @RESULT_NAME {POWER} {
+        @FILE_NAME {HOVER} @COLUMN {ROTOR.torque} @VALUE {LAST} @SCALE {N_ROTOR * RPM / 1000} @UNIT {"kW"}
+            @LABEL {"Shaft power"}
+        @LABEL_KO {"축동력"}
+    }
+    @RESULT_NAME {COLLECTIVE} {
+        @FILE_NAME {trim} @COLUMN {PITCH} @VALUE {LAST} @UNIT {"°"} @LABEL {"Pitch at 75 % of the radius"}
+        @LABEL_KO {"75 % 반경의 피치각"}
+    }
+}
+! trim.csv holds the pitch found. The power without a rotation of the frame is torque * speed.

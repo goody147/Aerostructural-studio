@@ -1,0 +1,41 @@
+! Beam (1 m, 20 elements) spun up to 10 rad/s by a driven revolute joint about z in an inertial frame (smooth start
+! over 2 s, then 1 s at constant speed). Model of part G of tests/t_mb_rigid.cpp.
+@PARAMETERS {
+    @W     {10}
+    @T_UP  {2}
+    @T_END {3}
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {DRIVE} {
+        @EXPRESSION {if(t <= T_UP, 0.5 * W * (t - T_UP / PI * sin(PI * t / T_UP)), 0.5 * W * T_UP + W * (t - T_UP))}
+    }
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {BLADE} {
+        @AXIAL_STIFFNESS {1e6} @SHEAR_STIFFNESS {1e6, 1e6} @TORSIONAL_STIFFNESS {100} @BENDING_STIFFNESS {100, 400}
+        @MASS_PER_LENGTH {1} @MASS_MOMENTS_OF_INERTIA {1e-4, 1e-4}
+    }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {ROOT} { @POSITION {0, 0, 0} }
+    @NODE_NAME {TIP}  { @POSITION {1, 0, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {BLADE} { @NODES {ROOT, TIP} @NUMBER_OF_ELEMENTS {20} @SECTION_NAME {BLADE} @ORIENTATION {0, 1, 0} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {HUB} {
+        @JOINT_TYPE {REVOLUTE} @NODES {GROUND, ROOT} @AXIS {0, 0, 1} @PRESCRIBED_ROTATION {DRIVE}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {DRIVE_TORQUE} { @SENSOR_TYPE {REACTION} @OBJECT_NAME {HUB} @COMPONENTS {6} }
+    @SENSOR_NAME {ROOT_FORCE}   { @SENSOR_TYPE {SECTION_FORCES} @OBJECT_NAME {BLADE} @ELEMENT {1} }
+    @SENSOR_NAME {TIP}          { @SENSOR_TYPE {POSITION} @OBJECT_NAME {TIP} }
+    @SENSOR_NAME {MOMENTUM}     { @SENSOR_TYPE {TOTAL_MOMENTUM} @COMPONENTS {6} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {SPIN_UP} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {2 * PI / W / 128} @FINAL_TIME {T_END} @SPECTRAL_RADIUS {1}
+    }
+}

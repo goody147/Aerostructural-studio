@@ -1,0 +1,86 @@
+{
+ "compressor": {
+  "name": "P400-class centrifugal compressor (INFERRED)",
+  "kind": "compressor",
+  "rotation": 1,
+  "source": "bladerow design.centrifugal_stage at the public P400-PRO design point; all dimensions inferred",
+  "rows": [
+   {
+    "type": "impeller",
+    "name": "C impeller",
+    "rotor": true,
+    "r_hub_in": 0.012922932378489814,
+    "r_tip_in": 0.03692266393854233,
+    "beta_in": -59.67201424520475,
+    "r_out": 0.05065621817504187,
+    "b_out": 0.006298524965773608,
+    "beta_out": -30.0,
+    "count": 12,
+    "zeta": 0.9050035547424248
+   },
+   {
+    "type": "diffuser",
+    "name": "C diffuser",
+    "rotor": false,
+    "r_in": 0.054708715629045224,
+    "r_out": 0.07598432726256281,
+    "b_in": 0.006298524965773608,
+    "b_out": 0.006298524965773608,
+    "beta_in": 65.66554395267443,
+    "beta_out": 53.603492580132865,
+    "count": 25
+   },
+   {
+    "type": "diffuser",
+    "name": "C crossover",
+    "rotor": false,
+    "r_in": 0.07598432726256281,
+    "r_out": 0.07598432726256281,
+    "b_in": 0.006298524965773608,
+    "b_out": 0.007677536486699183,
+    "beta_in": 53.603492580132865,
+    "beta_out": 0.0,
+    "count": 25,
+    "zeta": 0.3
+   }
+  ]
+ },
+ "turbine": {
+  "name": "P400-class single-stage axial turbine (INFERRED)",
+  "kind": "turbine",
+  "rotation": 1,
+  "source": "bladerow design.axial_turbine at the inferred P400-PRO cycle point; all dimensions inferred",
+  "rows": [
+   {
+    "type": "axial",
+    "name": "T N1",
+    "rotor": false,
+    "r_hub_in": 0.02955454598509248,
+    "r_tip_in": 0.0434750788759833,
+    "r_hub_out": 0.026455096728693193,
+    "r_tip_out": 0.04542776165224741,
+    "beta_in": 0.0,
+    "beta_out": 65.37643521383639,
+    "chord": 0.012358364495907612,
+    "count": 25,
+    "tmax_c": 0.15,
+    "loss_scale": 1.532749557346163
+   },
+   {
+    "type": "axial",
+    "name": "T B1",
+    "rotor": true,
+    "r_hub_in": 0.026455096728693193,
+    "r_tip_in": 0.04542776165224741,
+    "r_hub_out": 0.023071932607202472,
+    "r_tip_out": 0.0472359989565863,
+    "beta_in": 19.983106521899973,
+    "beta_out": -61.18920625702693,
+    "chord": 0.016109377865776264,
+    "count": 19,
+    "tmax_c": 0.15,
+    "loss_scale": 1.532749557346163
+   }
+  ]
+ }
+}

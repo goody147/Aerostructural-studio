@@ -1,0 +1,42 @@
+! t700_thermal_study.rdk - range of the thermal bow of the gas generator of a T700-class turboshaft engine
+! after a shutdown, which results from the uncertain inputs of the cooling.
+
+@INFORMATION {
+    @TITLE {"T700 gas generator: range of the thermal bow"}
+    @TITLE_KO {"T700 가스 발생기: 열굽힘의 예측 범위"}
+    @DESCRIPTION {"The cooling after a shutdown is computed for two flow forms of the annuli and with each uncertain"
+                  "input at both ends of its range. The band of all runs is the range of the bow."}
+    @DESCRIPTION_KO {"정지 후 냉각을 환형 틈새의 두 가지 유동 형태에 대해, 불확실한 입력을 범위 양 끝으로 바꿔 가며 반복 계산한다."
+                     "모든 해석의 띠가 열굽힘의 예측 범위이다."}
+    @RUN_TIME {105} @THREADS {8}
+    @INPUT {FUEL_LB_HR} { @LABEL {"Fuel flow before the shutdown"} @LABEL_KO {"정지 전 연료 유량"} @UNIT {"lb/hr"} }
+    @INPUT {HOURS}      { @LABEL {"Duration of the cooling"} @LABEL_KO {"냉각 시간"} @UNIT {"h"} }
+    @INPUT {T_AMB}      { @LABEL {"Ambient temperature"} @LABEL_KO {"대기 온도"} @UNIT {"°C"} }
+    @INPUT {H_SCALE}    { @LABEL {"Factor of the running heat transfer"} @LABEL_KO {"운전 중 열전달 계수 배율"} }
+}
+@PARAMETERS {
+    @HOURS {3}                ! duration of the cooling [h]
+}
+@INCLUDE {models/t700_cooling.rdk}
+
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {STUDY} {
+        @ANALYSIS_TYPE {THERMAL_STUDY} @RUNS {CORNERS}
+        @END_TIME {HOURS * 3600} @TIME_STEP {30} @OUTPUT_EVERY {2}
+        @CLEARANCE {compressor_stage_1, 0.2247, 0.4e-3}
+        @CLEARANCE {impeller, 0.479, 0.5e-3}
+        @CLEARANCE {turbine_stage_2, 0.76, 0.6e-3}
+        @SPEED_RANGE {500 * RPM, 49000 * RPM, 195}          ! response of the bowed rotor when it starts again
+        @REFINE_PEAKS {YES}                                   ! and the peaks between these speeds
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {BOW_LOW} {
+        @FILE_NAME {STUDY_summary} @COLUMN {bow_low} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"Largest bow, lower end of the range"} @LABEL_KO {"최대 열굽힘, 범위 하한"}
+    }
+    @RESULT_NAME {BOW_HIGH} {
+        @FILE_NAME {STUDY_summary} @COLUMN {bow_high} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"Largest bow, upper end of the range"} @LABEL_KO {"최대 열굽힘, 범위 상한"}
+    }
+}

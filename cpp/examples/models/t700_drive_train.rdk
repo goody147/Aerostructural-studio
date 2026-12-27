@@ -1,0 +1,50 @@
+! t700_drive_train.rdk - turboshaft drive train of the T700 class: engine, power-turbine shaft and dynamometer.
+!
+! The engine file holds the public component data of Ballin (NASA TM-100991) at sea level: spool 1 is the gas generator,
+! spool 2 the free power turbine. The power turbine drives the dynamometer through the torsional stiffness of its shaft;
+! the first torsional mode lies near 42 Hz. The dynamometer has the inertia of a helicopter rotor referred to the power
+! turbine (Duyar, NASA TM-105805) and a torque proportional to the square of its speed.
+!
+! The run starts from the steady state at the start fuel flow, which the engine point START gives: speed of the gas
+! generator and torque of the power turbine. A deck that includes this file gives the engine T700 with its fuel flow or
+! governor, and an analysis.
+
+@PARAMETERS {
+    @NP_RPM     {20900}                             ! speed of the power turbine and of the dynamometer [rpm]
+    @FUEL_LB_HR {400}                               ! fuel flow at the start [lb/hr]
+
+    @LBM_HR {0.45359237 / 3600}                     ! lb/hr to kg/s
+    @FT_LBF {1.3558179483314004}                    ! ft lbf to N m (and slug ft^2 to kg m^2)
+    @WP0    {NP_RPM * RPM}                          ! [rad/s]
+    @WF0    {FUEL_LB_HR * LBM_HR}                   ! [kg/s]
+    @J_GG   {0.0603339}                             ! gas generator (J_GT, Ballin Table A.1) [kg m^2]
+    @J_PT   {0.062 * FT_LBF}                        ! power turbine (J_PT, Ballin Table A.1) [kg m^2]
+    @J_LOAD {60 / (2 * PI * 0.534753) * FT_LBF}     ! dynamometer (C1 = 0.534753 rpm/s per ft lbf, Duyar) [kg m^2]
+    ! power-turbine shaft: outer diameter, wall and length from stage 1 to the output spline [m], shear modulus [Pa]
+    @PT_OD {0.030297} @PT_WALL {0.005} @PT_L {34.6 * 0.0254} @PT_G {7.96e10}
+    @K_PT   {PT_G * PI / 32 * (PT_OD^4 - (PT_OD - 2 * PT_WALL)^4) / PT_L}      ! torsional stiffness [N m/rad]
+    @C_PT   {0.5}                                   ! damping of the shaft [N m s/rad]
+}
+@ENGINE_POINT_DEFINITION {
+    @ENGINE_POINT_NAME {START} { @ENGINE_FILE {t700_ballin.gpe} @SPOOL_SPEEDS {FREE, WP0} @FUEL_FLOWS {WF0} }
+}
+@NODE_DEFINITION { @NODE_NAME {DYNO} { @POSITION {0, 0, 0} } }
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {DYNO} { @NODE_NAME {DYNO} @MASS {50} @INERTIA {J_LOAD, 0.5 * J_LOAD + 1, 0.5 * J_LOAD + 1} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, DYNO} @AXIS {1, 0, 0} }
+}
+@ROTARY_LOAD_DEFINITION {
+    ! torque of the dynamometer, in balance with the power turbine at the start
+    @ROTARY_LOAD_NAME {DYNAMOMETER} {
+        @NODES {GROUND, DYNO} @AXIS {1, 0, 0} @QUADRATIC_COEFFICIENT {START_torque_2 / WP0^2}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {START} { @OBJECTS {DYNO} @ANGULAR_VELOCITY {WP0, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {T700} }
+    @SENSOR_NAME {DYNO}   { @SENSOR_TYPE {SPEED_AND_TORQUE} @OBJECT_NAME {DYNAMOMETER} }
+}

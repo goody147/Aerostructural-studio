@@ -1,0 +1,211 @@
+! p400_thermal_study.rdk - P400-class rotor: thermal bow after a shutdown from idle.
+! The gas path at idle, the disks of the rotor ROT, the films of the running engine and the film regions of the
+! rotor at rest are given by formulas.
+! Data notice: the engine is built from public data, with inferred or assumed values where no public data exist.
+! Every thermal input is an assumption: the layout of the gas path is inferred, and the films, the film regions and
+! the clearances are assumed. It is not manufacturer data.
+! lateral model 'p400_design'
+
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {steel_p400} { @YOUNG_MODULUS {210000000000.0} @POISSON_RATIO {0.3} @DENSITY {7850.0} }
+    @MATERIAL_NAME {stainless_p400} { @YOUNG_MODULUS {193000000000.0} @POISSON_RATIO {0.3} @DENSITY {7900.0} }
+    @MATERIAL_NAME {aluminium_inlet} { @YOUNG_MODULUS {70000000000.0} @POISSON_RATIO {0.33} @DENSITY {2800.0} }
+    @MATERIAL_NAME {connector} { @YOUNG_MODULUS {193000000000.0} @POISSON_RATIO {0.3} @DENSITY {1.0} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROT} {
+        @SPEED_RATIO {1.0} @ELEMENT_LENGTH {0.005} @ROLE {rotor}
+        @SEGMENT { @X {0.0752, 0.1608} @MATERIAL_NAME {steel_p400} @AREA {0.00010935884027146072}
+                   @INERTIA {9.516953074623872e-10} @POLAR_INERTIA {1.9033906149247745e-09}
+                   @SHEAR_COEFFICIENT {0.8863636363636364} }
+        @SEGMENT { @X {0.1608, 0.2431} @MATERIAL_NAME {steel_p400} @AREA {0.0002895291789548353}
+                   @INERTIA {6.670752283119404e-09} @POLAR_INERTIA {1.3341504566238807e-08}
+                   @SHEAR_COEFFICIENT {0.8863636363636364} }
+        @SEGMENT { @X {0.2431, 0.2968} @MATERIAL_NAME {steel_p400} @AREA {0.00010935884027146072}
+                   @INERTIA {9.516953074623872e-10} @POLAR_INERTIA {1.9033906149247745e-09}
+                   @SHEAR_COEFFICIENT {0.8863636363636364} }
+    }
+    @SHAFT_NAME {TUN} {
+        @SPEED_RATIO {0.0} @ELEMENT_LENGTH {0.005} @ROLE {casing}
+        @SEGMENT { @X {0.1477, 0.2547} @MATERIAL_NAME {steel_p400} @AREA {0.00020106192982974688}
+                   @INERTIA {2.5836457983122482e-08} @POLAR_INERTIA {5.1672915966244965e-08}
+                   @SHEAR_COEFFICIENT {0.9} }
+    }
+    @SHAFT_NAME {CAS} {
+        @SPEED_RATIO {0.0} @ELEMENT_LENGTH {0.01} @ROLE {casing}
+        @SEGMENT { @X {0.03, 0.06975} @MATERIAL_NAME {aluminium_inlet} @AREA {0.0004641703145678929}
+                   @INERTIA {5.630676022155139e-07} @POLAR_INERTIA {1.1261352044310279e-06} @SHEAR_COEFFICIENT {0.9} }
+        @SEGMENT { @X {0.06975, 0.07025} @MATERIAL_NAME {connector} @AREA {0.009813550051651113}
+                   @INERTIA {1.9205730797959457e-05} @POLAR_INERTIA {3.841146159591891e-05} @SHEAR_COEFFICIENT {0.9} }
+        @SEGMENT { @X {0.07025, 0.29675} @MATERIAL_NAME {stainless_p400} @AREA {0.0002778424542834744}
+                   @INERTIA {7.545895431639502e-07} @POLAR_INERTIA {1.5091790863279005e-06} @SHEAR_COEFFICIENT {0.9} }
+        @SEGMENT { @X {0.29675, 0.29725} @MATERIAL_NAME {connector} @AREA {0.010699479179963434}
+                   @INERTIA {2.018523619044977e-05} @POLAR_INERTIA {4.037047238089954e-05} @SHEAR_COEFFICIENT {0.9} }
+        @SEGMENT { @X {0.29725, 0.389} @MATERIAL_NAME {stainless_p400} @AREA {0.00014372786390173237}
+                   @INERTIA {1.5042019256465747e-07} @POLAR_INERTIA {3.0084038512931494e-07}
+                   @SHEAR_COEFFICIENT {0.9} }
+    }
+}
+@DISK_DEFINITION {
+    @DISK_NAME {COMP} { @LOCATION {ROT, 0.1016} @MASS {0.23} @TRANSVERSE_INERTIA {0.00012} @POLAR_INERTIA {0.00019} }
+    @DISK_NAME {TURB} { @LOCATION {ROT, 0.2744} @MASS {0.3} @TRANSVERSE_INERTIA {0.0001} @POLAR_INERTIA {0.00019} }
+    @DISK_NAME {NGV} { @LOCATION {TUN, 0.2547} @MASS {0.2} @TRANSVERSE_INERTIA {8e-05} @POLAR_INERTIA {0.00016} }
+    @DISK_NAME {STARTER} { @LOCATION {CAS, 0.03} @MASS {0.55} @TRANSVERSE_INERTIA {0.0003437500000000001}
+        @POLAR_INERTIA {0.0006875000000000002} }
+    @DISK_NAME {HOOD} { @LOCATION {CAS, 0.08} @MASS {0.44} @TRANSVERSE_INERTIA {0.00027500000000000007}
+        @POLAR_INERTIA {0.0005500000000000001} }
+    @DISK_NAME {DIFF} { @LOCATION {CAS, 0.14} @MASS {0.45} @TRANSVERSE_INERTIA {0.0002812500000000001}
+        @POLAR_INERTIA {0.0005625000000000002} }
+    @DISK_NAME {BAND} { @LOCATION {CAS, 0.146} @MASS {0.1} @TRANSVERSE_INERTIA {6.250000000000001e-05}
+        @POLAR_INERTIA {0.00012500000000000003} }
+    @DISK_NAME {COMB} { @LOCATION {CAS, 0.22} @MASS {0.4} @TRANSVERSE_INERTIA {0.00025000000000000006}
+        @POLAR_INERTIA {0.0005000000000000001} }
+    @DISK_NAME {FLANGE} { @LOCATION {CAS, 0.297} @MASS {0.15} @TRANSVERSE_INERTIA {9.375000000000002e-05}
+        @POLAR_INERTIA {0.00018750000000000003} }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {B1} {
+        @POINT_A {ROT, 0.1477} @POINT_B {TUN, 0.1477}
+        @STIFFNESS {7500000.0}
+        @DAMPING {50.0}
+    }
+    @LINK_NAME {B2} {
+        @POINT_A {ROT, 0.2547} @POINT_B {TUN, 0.2547}
+        @STIFFNESS {7500000.0}
+        @DAMPING {50.0}
+    }
+    @LINK_NAME {LDIF} {
+        @POINT_A {TUN, 0.1477} @POINT_B {CAS, 0.1477}
+        @STIFFNESS {50000000.0}
+        @TILT_STIFFNESS {20000.0}
+        @DAMPING {20.0}
+    }
+    @LINK_NAME {LNGV} {
+        @POINT_A {TUN, 0.2547} @POINT_B {CAS, 0.2547}
+        @STIFFNESS {10000000.0}
+        @TILT_STIFFNESS {2000.0}
+        @DAMPING {20.0}
+    }
+    @LINK_NAME {MNT} {
+        @POINT_A {CAS, 0.146} @POINT_B {GROUND}
+        @STIFFNESS {20000000.0}
+        @TILT_STIFFNESS {100000.0}
+        @DAMPING {50.0}
+    }
+}
+@UNBALANCE_DEFINITION {
+    @UNBALANCE_NAME {static_comp} { @LOCATION {ROT, 0.1016} @UNBALANCE {1.0190417507426369e-07} @PHASE {0.0 * DEG} }
+    @UNBALANCE_NAME {static_turb} { @LOCATION {ROT, 0.2744} @UNBALANCE {1.0190417507426369e-07} @PHASE {0.0 * DEG} }
+    @UNBALANCE_NAME {couple_comp} { @LOCATION {ROT, 0.1016} @UNBALANCE {1.0190417507426369e-07} @PHASE {0.0 * DEG} }
+    @UNBALANCE_NAME {couple_turb} { @LOCATION {ROT, 0.2744} @UNBALANCE {1.0190417507426369e-07} @PHASE {180.0 * DEG} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {PROX_COMP} { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {ROT, 0.1016} }
+    @SENSOR_NAME {PROX_TURB} { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {ROT, 0.2744} }
+    @SENSOR_NAME {ACC_BAND} { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.146} }
+    @SENSOR_NAME {ACC_FRONT} { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.08} }
+}
+@PARAMETERS {
+    @SPEED {30000.0 * PI / 30}                 ! speed of the engine before the shutdown [rad/s]: idle
+}
+@ENGINE_POINT_DEFINITION {
+    ! operating point before the shutdown: the fuel flow at which the spool has no net torque
+    @ENGINE_POINT_NAME {IDLE} {
+        @ENGINE_FILE {../../../gaspath/data/p400_inferred.gpe}
+        @SPOOL_SPEEDS {SPEED}
+        @BALANCED_SPOOL {1}
+        @CORRECTED_FUEL_FLOW_RANGE {1e-4, 0.02}
+    }
+}
+@PARAMETERS {
+    ! point of the gas path: speed of the rotor [rad/s], total temperatures [deg C], delivery pressure [Pa]
+    @OM {IDLE_speed_1} @T1 {IDLE_INL_total_temperature - 273.15} @T2 {IDLE_CMP_total_temperature - 273.15}
+    @P2 {IDLE_CMP_total_pressure} @T4 {IDLE_BRN_total_temperature - 273.15}
+    @T5 {IDLE_TRB_total_temperature - 273.15}
+    ! inferred geometry [m]: radius of the impeller, hub radius of the turbine wheel, diameters of the impeller
+    ! shroud and of the casing of the turbine, radius of the shaft in the tunnel and of the nose
+    @R_IMP {0.0507} @R_TH {0.028} @D_SHROUD {0.105} @D_NOZZLE {0.095} @R_TUNNEL {0.0096} @R_NOSE {0.0059}
+    ! assumed: oil at the front and the rear bearing [deg C], coefficient and width of the bearing bands, factor of
+    ! a disk face in a cavity between rotor and stator, scale of all films of the running engine, margin of the
+    ! radial limits of the films, ambient temperature
+    @T_OIL_1 {80.0} @T_OIL_2 {150.0} @H_BEARING {2000.0} @W_BEARING {0.008} @FACE_FACTOR {0.5} @H_SCALE {1.0}
+    @GAP {1e-6} @T_AMB {20.0}
+    ! shaft: its ends and its two bearings; relative gas temperature of the turbine
+    @X_LO {0.0752} @X_HI {0.2968} @X_B1 {0.1477} @X_B2 {0.2547} @TREL {T4 - 0.5 * (T4 - T5)}
+}
+@THERMAL_MATERIAL_DEFINITION {
+    @THERMAL_MATERIAL_NAME {aluminium} { @CLASS {ALUMINUM} }
+    @THERMAL_MATERIAL_NAME {in718} { @CLASS {IN718} }
+}
+@THERMAL_MODEL_DEFINITION {
+    @BODY {ROT}
+    @LEVEL {2}
+    @HARMONICS {1}
+    @THETA {1.0}
+    @TEMPERATURE_OFFSET {273.15}
+    @PICARD_ITERATIONS {2}
+    @CELL_SIZE {0.0008}
+    @MATERIAL_FROM_SHAFT {YES}
+    ! disks of the layout: disk of the lateral model, rim radius, thermal material, inner radius, core radius
+    @DISK_LAYOUT {COMP, R_IMP, aluminium, SHAFT, INNER}
+    @DISK_LAYOUT {TURB, R_TH, in718, SHAFT, INNER}
+    ! films of the running engine: name, surface, span, coefficient, temperature, radial limits
+    @RUNNING_FILM {nose_inlet, OUTER, X_LO, COMP_X0,
+                   H_SCALE * h_rotating_cylinder(OM, 2 * R_NOSE, T1 + 273.15, 101325.0), T1}
+    @RUNNING_FILM {impeller_front_face, OUTER, COMP_X0 - 1e-6, COMP_X0 + 1e-6,
+                   H_SCALE * h_free_disk(OM, R_IMP, 0.5 * (T1 + T2) + 273.15, 0.5 * (101325.0 + P2), 1.0),
+                   0.5 * (T1 + T2)}
+    @RUNNING_FILM {impeller_tip, OUTER, COMP_X0, COMP_X1, H_SCALE * h_rim(OM, R_IMP, COMP_WIDTH, T2 + 273.15, P2),
+                   T2, R_IMP - GAP, 1e30}
+    @RUNNING_FILM {impeller_back_face, OUTER, COMP_X1 - 1e-6, COMP_X1 + 1e-6,
+                   H_SCALE * h_free_disk(OM, R_IMP, T2 + 273.15, P2, FACE_FACTOR), T2}
+    @RUNNING_FILM {shaft_in_the_tunnel, OUTER, COMP_X1 + 1e-6, TURB_X0 - 1e-6,
+                   H_SCALE * h_rotating_cylinder(OM, 2 * R_TUNNEL, T2 + 273.15, P2), T2}
+    @RUNNING_FILM {turbine_front_face, OUTER, TURB_X0 - 1e-6, TURB_X0 + 1e-6,
+                   H_SCALE * h_free_disk(OM, R_TH, 0.5 * (T2 + TREL) + 273.15, P2, FACE_FACTOR), 0.5 * (T2 + TREL)}
+    @RUNNING_FILM {turbine_rim_blades, OUTER, TURB_X0, TURB_X1,
+                   H_SCALE * h_rim(OM, R_TH, TURB_WIDTH, TREL + 273.15, 0.5 * (P2 + 101325.0)), TREL, R_TH - GAP,
+                   1e30}
+    @RUNNING_FILM {turbine_back_face_tail, OUTER, TURB_X1 - 1e-6, X_HI,
+                   H_SCALE * h_free_disk(OM, R_TH, T5 + 273.15, 101325.0, 1.0), T5}
+    @RUNNING_FILM {bearing_x_0.1477, OUTER, X_B1 - 0.5 * W_BEARING, X_B1 + 0.5 * W_BEARING, H_BEARING, T_OIL_1}
+    @RUNNING_FILM {bearing_x_0.2547, OUTER, X_B2 - 0.5 * W_BEARING, X_B2 + 0.5 * W_BEARING, H_BEARING, T_OIL_2}
+    @RUNNING_ITERATIONS {4}
+    @RUNNING_START_TEMPERATURE {0.5 * (T2 + T4)}
+    @AMBIENT_TEMPERATURE {T_AMB}
+}
+@REGION_DEFINITION {
+    @REGION_NAME {shaft_tunnel} {
+        @SITUATION {SEALED_ANNULUS} @SPAN {0.1477, 0.2547} @ROTOR_EMISSIVITY {0.6} @SCALE {1.0}
+        @CASING_DIAMETER {0.03} @FLOW_FORM {BOTH} @NETWORK {RING} @DEPOSIT_HARMONIC {1.0} @CASING_EMISSIVITY {0.6}
+        @CASING_WALL {0.002} @CASING_CONDUCTIVITY {45.0} @CASING_HEAT_CAPACITY {3925000.0}
+        @CASING_CAPACITY_FACTOR {1.0} @CASING_TEMPERATURE {T_AMB + 0.9 * (T2 - T_AMB)} @AMBIENT_COEFFICIENT {10.0}
+        @CASING_STILL_AIR {NO} @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4}
+    }
+    @REGION_NAME {impeller_in_its_shroud} {
+        @SITUATION {OPEN_GAS_PATH} @SPAN {COMP_X0, COMP_X1} @RADII {R_IMP - GAP, 1e+30} @ROTOR_DIAMETER {2 * R_IMP}
+        @ROTOR_EMISSIVITY {0.3} @SCALE {1.0} @CASING_DIAMETER {D_SHROUD} @FLOW_FORM {BOTH} @NETWORK {RING}
+        @DEPOSIT_HARMONIC {1.0} @CASING_EMISSIVITY {0.6} @CASING_WALL {0.002} @CASING_CONDUCTIVITY {150.0}
+        @CASING_HEAT_CAPACITY {2430000.0} @CASING_CAPACITY_FACTOR {1.0}
+        @CASING_TEMPERATURE {T_AMB + 0.9 * (T2 - T_AMB)} @AMBIENT_COEFFICIENT {10.0} @CASING_STILL_AIR {NO}
+        @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4} @DRAFT {0.93} @DRAFT_GAIN {1.5}
+    }
+    @REGION_NAME {turbine_wheel_in_its_nozzle} {
+        @SITUATION {OPEN_GAS_PATH} @SPAN {TURB_X0, TURB_X1} @RADII {R_TH - GAP, 1e+30} @ROTOR_DIAMETER {2 * R_TH}
+        @ROTOR_EMISSIVITY {0.6} @SCALE {1.0} @CASING_DIAMETER {D_NOZZLE} @FLOW_FORM {BOTH} @NETWORK {RING}
+        @DEPOSIT_HARMONIC {1.0} @CASING_EMISSIVITY {0.6} @CASING_WALL {0.0015} @CASING_CONDUCTIVITY {20.0}
+        @CASING_HEAT_CAPACITY {3950000.0} @CASING_CAPACITY_FACTOR {1.0}
+        @CASING_TEMPERATURE {T_AMB + 0.8 * (T5 - T_AMB)} @AMBIENT_COEFFICIENT {10.0} @CASING_STILL_AIR {NO}
+        @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4} @DRAFT {0.93} @DRAFT_GAIN {1.5}
+    }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {STUDY} {
+        @ANALYSIS_TYPE {THERMAL_STUDY}
+        @END_TIME {3600.0} @TIME_STEP {10.0} @OUTPUT_EVERY {3}
+        @RUNS {CORNERS}
+        @CLEARANCE {impeller_assumed, 0.1016, 0.0002}
+        @CLEARANCE {turbine_wheel_assumed, 0.2744, 0.0003}
+        @SPEED_RANGE {2000.0 * RPM, 100000.0 * RPM, 197}
+    }
+}

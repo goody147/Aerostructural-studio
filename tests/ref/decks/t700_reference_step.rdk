@@ -1,0 +1,39 @@
+! t700_reference_step.rdk - T700-class drive train (t700_common.rdk) with a fuel governor on the dynamometer speed:
+! reference speed step of -0.5 % at 0.5 s (ramp 0.01 s), 6 s.
+@INCLUDE {t700_common.rdk}
+@PARAMETERS {
+    @T_END {6}                                    ! end time [s]
+}
+@GOVERNOR_DEFINITION {
+    @GOVERNOR_NAME {FUEL_GOV} {
+        @SPEED_NODE {DYNO} @AXIS {1, 0, 0} @SENSE {REVERSE}
+        @PROPORTIONAL_GAIN {1.6e-3} @INTEGRAL_GAIN {4e-4} @ACTUATOR_TIME_CONSTANT {0.05}
+        @OFFSET {WF0} @INITIAL_OUTPUT {WF0}
+        @LIMITS {125 * LBM_HR, 900 * LBM_HR} @LIMITS_ON {OUTPUT} @ANTI_WINDUP {YES}
+        @REFERENCE_SPEED {REFERENCE}
+    }
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {REFERENCE} { @EXPRESSION {WP0 * (1 - 0.005 * ramp(t, 0.5, 0.01))} }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {T700} {
+        @ENGINE_FILE {t700_ballin.gpe}
+        @SPOOL_NAME {GG} { @SPOOL_MODE {INTERNAL} @INERTIA {J_GG} @INITIAL_SPEED {NG0 / TO_RPM} }
+        @SPOOL_NAME {PT} {
+            @SPOOL_MODE {INTERNAL} @INERTIA {J_PT} @INITIAL_SPEED {WP0}
+            @OUTPUT_NODE {DYNO} @GEAR_RATIO {1} @SHAFT_STIFFNESS {K_PT} @SHAFT_DAMPING {C_PT}
+            @INITIAL_TWIST {Q_PT0 / K_PT}            ! shaft twist in equilibrium at the start
+        }
+        @FUEL_GOVERNOR {FUEL_GOV}
+    }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {GOVERNOR} { @SENSOR_TYPE {GOVERNOR} @OBJECT_NAME {FUEL_GOV} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {REFERENCE_STEP} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-4} @FINAL_TIME {T_END} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {10}
+        @JACOBIAN_UPDATE {AS_NEEDED}             ! Jacobian reuse; delete this line for Newton's method
+    }
+}

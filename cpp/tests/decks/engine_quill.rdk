@@ -1,0 +1,48 @@
+! Gearbox with a quill shaft: internal spool coupled to the propeller node through the ratio and a torsional
+! spring and damper (spool side; torsional mode near 180 Hz), dynamometer load, fuel cut. Model of part D of
+! tests/t_mb_engine.cpp, at two time steps.
+@INCLUDE {engine_common.rdk}
+@PARAMETERS {
+    @WP0     {W100 / GEAR}
+    @K_QUILL {4e4}                            ! [N m/rad], spool side
+    @C_QUILL {2}                              ! [N m s/rad]
+}
+@NODE_DEFINITION {
+    @NODE_NAME {PROP} { @POSITION {0, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {PROP} { @NODE_NAME {PROP} @MASS {1} @INERTIA {J_PROP, 1, 1} }
+}
+@ROTARY_LOAD_DEFINITION {
+    @ROTARY_LOAD_NAME {DYNAMOMETER} { @NODES {GROUND, PROP} @AXIS {1, 0, 0} @QUADRATIC_COEFFICIENT {C_DYNO} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {BEARING} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, PROP} @AXIS {1, 0, 0} }
+}
+@ENGINE_DEFINITION {
+    @ENGINE_NAME {ENGINE} {
+        @ENGINE_FILE {../../../gaspath/data/tpe331qp5.gpe}
+        @SPOOL_NAME {SPOOL} {
+            @SPOOL_MODE {INTERNAL} @INERTIA {J_ROTOR} @INITIAL_SPEED {W100}
+            @OUTPUT_NODE {PROP} @GEAR_RATIO {GEAR} @SHAFT_STIFFNESS {K_QUILL} @SHAFT_DAMPING {C_QUILL}
+            @INITIAL_TWIST {C_DYNO * WP0 * WP0 / GEAR / K_QUILL}    ! steady twist at the design point
+        }
+        @FUEL_FLOW {FUEL_CUT}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {DESIGN_SPEED} { @OBJECTS {PROP} @ANGULAR_VELOCITY {WP0, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {ENGINE} { @SENSOR_TYPE {ENGINE} @OBJECT_NAME {ENGINE} }
+    @SENSOR_NAME {PROP} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {PROP} @COMPONENTS {1} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {STEP_1E4} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {1e-4} @FINAL_TIME {1} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {1}
+    }
+    @ANALYSIS_NAME {STEP_5E5} {
+        @ANALYSIS_TYPE {TIME} @INITIAL_STATE {INITIAL_CONDITIONS}
+        @TIME_STEP {5e-5} @FINAL_TIME {1} @SPECTRAL_RADIUS {0.6} @OUTPUT_EVERY {2}
+    }
+}

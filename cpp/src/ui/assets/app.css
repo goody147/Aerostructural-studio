@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: BSD-3-Clause
+   Copyright (c) 2026 RotorDyn Studio contributors
+   app.css - page of the program, in addition to style.css */
+body.app { display: grid; grid-template-columns: 290px minmax(0, 1fr); height: 100vh; }
+#side { border-right: 1px solid var(--grid); background: var(--surface); overflow-y: auto; padding: 16px 10px 24px; }
+#main { overflow-y: auto; padding: 20px 28px 60px; }
+#main > * { max-width: 1180px; }
+@media (max-width: 760px) {
+    body.app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 36vh minmax(0, 1fr); }
+    #side { border-right: none; border-bottom: 1px solid var(--grid); }
+    #main { padding: 14px 16px 40px; }
+}
+.brand { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px; }
+.brand strong { font-size: 17px; }
+#side h2 { font-size: 13px; color: var(--ink2); font-weight: 600; margin: 18px 8px 4px; }
+#side .entry {
+    display: block; width: 100%; text-align: left; border: none; background: none; border-radius: 6px; padding: 6px 8px;
+    white-space: normal; line-height: 1.35; font-size: 14px;
+}
+#side .entry:hover { background: var(--hover); }
+#side .entry[aria-current="true"] { background: var(--hover); box-shadow: inset 3px 0 0 var(--accent);
+    font-weight: 600; }
+#side .entry .muted { display: block; font-weight: 400; font-size: 12.5px; }
+#side .hint { padding: 0 8px; }
+.sidebuttons { display: flex; gap: 6px; padding: 4px 8px 0; flex-wrap: wrap; }
+.sidebuttons button { font-size: 13px; padding: 4px 10px; }
+.work { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 14px; align-items: start;
+    margin-top: 14px; }
+.work .card { margin: 0; }
+@media (max-width: 1080px) { .work { grid-template-columns: minmax(0, 1fr); } }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) 118px minmax(44px, auto); gap: 7px 9px;
+    align-items: center; margin: 10px 0 14px; }
+.fields label { font-size: 14px; line-height: 1.3; }
+.fields input {
+    font: inherit; width: 100%; padding: 4px 8px; border: 1px solid var(--axis); border-radius: 5px;
+        background: var(--page);
+    color: var(--ink); text-align: right; font-variant-numeric: tabular-nums;
+}
+.fields input.changed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fields .unit { color: var(--ink2); font-size: 13.5px; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions .main { padding: 7px 24px; font-size: 15.5px; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; margin: 8px 0 0; }
+.message button { margin-left: 6px; }
+.progress { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; margin: 10px 0; }
+.progress div { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.4s linear; }
+.progress.unknown div { width: 30%; animation: slide 1.4s infinite ease-in-out alternate; }
+@keyframes slide { from { margin-left: 0; } to { margin-left: 70%; } }
+@media (prefers-reduced-motion: reduce) { .progress.unknown div { animation: none; width: 100%; opacity: 0.4; } }
+textarea.deck {
+    width: 100%; height: 420px; resize: vertical; font: 13px/1.5 Consolas, "D2Coding", Menlo, monospace;
+        color: var(--ink);
+    background: var(--page); border: 1px solid var(--axis); border-radius: 6px; padding: 10px;
+        white-space: pre; overflow: auto;
+    margin: 10px 0; tab-size: 4;
+}
+.talk { max-width: 900px; }
+.said { background: var(--hover); border-radius: 10px; padding: 10px 14px; margin: 16px 0 10px; white-space: pre-wrap;
+    overflow-wrap: anywhere; }
+.answer.card { padding: 14px 18px; margin: 10px 0 14px; }
+.md h4, .runcard h4 { font-size: 15px; margin: 12px 0 4px; }
+.md > :first-child, .md > :first-child > :first-child { margin-top: 0; }
+.md ul, .md ol { margin: 4px 0 8px; padding-left: 22px; }
+.md table { margin: 6px 0 10px; }
+.md th, .md td { white-space: normal; }
+code { font: 13px Consolas, "D2Coding", Menlo, monospace; }
+.steps { margin: 6px 0; }
+.steps summary { font-weight: 400; font-size: 13px; color: var(--ink2); }
+.steps div { padding: 1px 0 1px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.runcard { margin: 10px 0; }
+.runcard table { width: 100%; }
+.runcard td .muted { display: block; }
+.runcard td:last-child { white-space: nowrap; padding-right: 0; }
+.phase { margin: 12px 0; }
+.compose { margin: 16px 0 8px; }
+.compose textarea {
+    font: inherit; width: 100%; padding: 9px 12px; border: 1px solid var(--axis); border-radius: 8px;
+    background: var(--surface); color: var(--ink); resize: vertical;
+}
+.compose .actions { margin: 8px 0; }
+button.such { display: block; width: 100%; text-align: left; white-space: normal; margin: 8px 0; padding: 9px 13px;
+    line-height: 1.45; font-size: 14px; }
+.state-running { color: var(--accent); }
+.state-failed { color: var(--bad); }
+.state-done { color: var(--good); }
+.drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
+dialog { border: 1px solid var(--axis); border-radius: 10px; padding: 18px 20px; background: var(--surface);
+    color: var(--ink); min-width: 360px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog input[type="text"] { font: inherit; width: 100%; padding: 6px 9px; border: 1px solid var(--axis);
+    border-radius: 5px; background: var(--page); color: var(--ink); margin: 8px 0 14px; }

@@ -1,0 +1,105 @@
+! basic_gear_mesh.rdk - dynamic tooth force of a gear pair that turns at a constant speed.
+! A pinion drives a wheel. The stiffness of the mesh and the transmission error of the teeth change with the mesh
+! frequency, so the tooth force oscillates about its static value T_1 / RB_1.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Gear pair: dynamic tooth force"}
+    @TITLE_KO {"기어쌍: 동적 치면 힘"}
+    @DESCRIPTION {"A pinion drives a wheel at a constant speed and torque. The stiffness of the mesh and the"
+                  "transmission error change with the mesh frequency. The analysis gives the tooth force against the"
+                  "time, its extremes and the dynamic factor."}
+    @DESCRIPTION_KO {"피니언이 일정한 회전수와 토크로 휠을 돌린다. 맞물림 강성과 전달오차가 맞물림 주파수로 변한다. 시간에 따른 치면 힘, 그 최대값과 최소값, 동하중계수를 구한다."}
+    @RUN_TIME {1}
+    @INPUT {Z_1} { @LABEL {"Teeth of the pinion"} @LABEL_KO {"피니언 잇수"} }
+    @INPUT {Z_2} { @LABEL {"Teeth of the wheel"} @LABEL_KO {"휠 잇수"} }
+    @INPUT {MODULE} { @LABEL {"Module"} @LABEL_KO {"모듈"} @UNIT {"mm"} }
+    @INPUT {ALPHA} { @LABEL {"Pressure angle"} @LABEL_KO {"압력각"} @UNIT {"°"} }
+    @INPUT {J_1} { @LABEL {"Inertia of the pinion with its shaft"} @LABEL_KO {"피니언과 축의 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {J_2} { @LABEL {"Inertia of the wheel with its shaft"} @LABEL_KO {"휠과 축의 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {N_1} { @LABEL {"Speed of the pinion"} @LABEL_KO {"피니언 회전수"} @UNIT {"rpm"} }
+    @INPUT {T_1} { @LABEL {"Torque on the pinion"} @LABEL_KO {"피니언 토크"} @UNIT {"N m"} }
+    @INPUT {K_M} { @LABEL {"Mean stiffness of the mesh"} @LABEL_KO {"맞물림 강성의 평균"} @UNIT {"N/m"} }
+    @INPUT {K_1} { @LABEL {"First harmonic of the mesh stiffness divided by the mean stiffness"}
+        @LABEL_KO {"맞물림 강성의 1차 조화 성분(평균에 대한 비)"} }
+    @INPUT {E_1} { @LABEL {"Amplitude of the static transmission error at the mesh frequency"}
+        @LABEL_KO {"정적 전달오차의 진폭"} @UNIT {"µm"} }
+}
+@PARAMETERS {
+    @Z_1    {23}       ! [-] USER: Teeth of the pinion
+    @Z_2    {57}       ! [-] USER: Teeth of the wheel
+    @MODULE {3}        ! [mm] USER: Module
+    @ALPHA  {20}       ! [deg] USER: Pressure angle
+    @J_1    {6e-4}     ! [kg m2] USER: Inertia of the pinion with its shaft
+    @J_2    {0.02}     ! [kg m2] USER: Inertia of the wheel with its shaft
+    @N_1    {4500}     ! [rpm] USER: Speed of the pinion
+    @T_1    {80}       ! [N m] USER: Torque on the pinion
+    @K_M    {3e8}      ! [N/m] USER: Mean stiffness of the mesh
+    @K_1    {0.15}     ! [-] USER: First harmonic of the mesh stiffness divided by the mean stiffness
+    @E_1    {4}        ! [um] USER: Amplitude of the static transmission error at the mesh frequency
+    @C_M    {1700}     ! [N s/m] ASSUMED: Damping of the mesh; approximately 7 % of the critical damping
+    @T_END  {0.04}     ! [s] SETTING: End time
+    @RB_1   {MODULE * Z_1 / 2000 * cos(ALPHA * DEG)}    ! base radii [m]
+    @RB_2   {MODULE * Z_2 / 2000 * cos(ALPHA * DEG)}
+    @A_C    {(RB_1 + RB_2) / cos(ALPHA * DEG)}          ! distance of the axes [m]
+    @W_1    {N_1 * RPM}                                 ! speed of the pinion [rad/s]
+}
+@NODE_DEFINITION {
+    @NODE_NAME {PINION} { @POSITION {0, 0, 0} }
+    @NODE_NAME {WHEEL}  { @POSITION {0, A_C, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {PINION} { @NODE_NAME {PINION} @MASS {1} @INERTIA {J_1, J_1, J_1} }
+    @RIGID_BODY_NAME {WHEEL}  { @NODE_NAME {WHEEL}  @MASS {1} @INERTIA {J_2, J_2, J_2} }
+}
+@JOINT_DEFINITION {  ! leave both rotations free: a prescribed rotation takes the inertia of its gear out of the motion
+    @JOINT_NAME {B_1} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, PINION} @AXIS {1, 0, 0} }
+    @JOINT_NAME {B_2} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, WHEEL}  @AXIS {1, 0, 0} }
+}
+@GEAR_DEFINITION {  ! @CONTACT_RATIO or a table can give the stiffness; add @BACKLASH if the smallest force is below 0
+    @GEAR_NAME {GEARS} {
+        @NODES {PINION, WHEEL} @BASE_RADII {RB_1, RB_2} @NUMBER_OF_TEETH {Z_1, Z_2}
+        @MESH_STIFFNESS {K_M} @STIFFNESS_COSINE_COEFFICIENTS {K_1} @MESH_DAMPING {C_M}
+        @TRANSMISSION_ERROR_COSINE_COEFFICIENTS {E_1 * 1e-6}
+    }
+}
+@ROTARY_LOAD_DEFINITION {  ! the wheel turns in the negative sense; the torques balance, so the mean speed is constant
+    @ROTARY_LOAD_NAME {DRIVE} { @NODES {GROUND, PINION} @AXIS {1, 0, 0} @TORQUE {T_1} }
+    @ROTARY_LOAD_NAME {LOAD}  { @NODES {GROUND, WHEEL}  @AXIS {1, 0, 0} @TORQUE {T_1 * RB_2 / RB_1} }
+}
+@INITIAL_MOTION_DEFINITION {  ! every gear starts with its own speed about its own axis
+    @INITIAL_MOTION_NAME {PINION} { @OBJECTS {PINION} @ANGULAR_VELOCITY {W_1, 0, 0} }
+    @INITIAL_MOTION_NAME {WHEEL}  { @OBJECTS {WHEEL} @ANGULAR_VELOCITY {-W_1 * Z_1 / Z_2, 0, 0} @CENTER {0, A_C, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {TEETH}  { @SENSOR_TYPE {MESH} @OBJECT_NAME {GEARS} }                              ! TEETH.force [N]
+    @SENSOR_NAME {PINION} { @SENSOR_TYPE {ANGULAR_VELOCITY} @OBJECT_NAME {PINION} @COMPONENTS {1} } ! PINION.w1 [rad/s]
+}
+@ANALYSIS_DEFINITION {  ! 50 time steps in a period of the gears on the mesh stiffness, 4,000 Hz
+    @ANALYSIS_NAME {RUN} { @ANALYSIS_TYPE {TIME} @TIME_STEP {5e-6} @FINAL_TIME {T_END} }
+}
+@RESULT_DEFINITION {  ! the second half of the time: after the start
+    @RESULT_NAME {FORCE_MAX} {
+        @FILE_NAME {RUN} @COLUMN {TEETH.force} @VALUE {MAXIMUM} @LAST_PART {T_END / 2} @UNIT {"N"}
+        @LABEL {"Largest tooth force"} @LABEL_KO {"치면 힘의 최대값"}
+    }
+    @RESULT_NAME {FORCE_MIN} {
+        @FILE_NAME {RUN} @COLUMN {TEETH.force} @VALUE {MINIMUM} @LAST_PART {T_END / 2} @UNIT {"N"}
+        @LABEL {"Smallest tooth force"} @LABEL_KO {"치면 힘의 최소값"}
+    }
+    @RESULT_NAME {DYNAMIC_FACTOR} {
+        @FILE_NAME {RUN} @COLUMN {TEETH.force} @VALUE {MAXIMUM} @LAST_PART {T_END / 2} @SCALE {RB_1 / T_1}
+        @LABEL {"Dynamic factor: largest force divided by the static force"} @LABEL_KO {"동하중계수(최대값과 정적 힘의 비)"}
+    }
+    @RESULT_NAME {SPEED} {
+        @FILE_NAME {RUN} @COLUMN {PINION.w1} @VALUE {MEAN} @LAST_PART {T_END / 2} @SCALE {1 / RPM} @UNIT {"rpm"}
+        @LABEL {"Mean speed of the pinion"} @LABEL_KO {"피니언 평균 회전수"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {FORCE} {  ! ten mesh periods
+        @FILE_NAME {RUN} @TITLE {"Tooth force"} @TITLE_KO {"치면 힘"} @X_RANGE {T_END - 20 * PI / (Z_1 * W_1), T_END}
+        @X {time} @X_LABEL {"Time [s]"} @X_LABEL_KO {"시간 [s]"} @Y_LABEL {"Force [N]"} @Y_LABEL_KO {"힘 [N]"}
+        @CURVE {TEETH.force}
+    }
+}

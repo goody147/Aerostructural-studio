@@ -1,0 +1,78 @@
+! p400_shafts.rdk - shaft model (lateral vibration) of a JetCat P400-PRO-class micro turbojet.
+!
+! The rotor ROT turns on two ball bearings, B1 and B2, in the shaft tunnel TUN. The diffuser plate LDIF and the nozzle
+! guide vanes LNGV join the tunnel to the sheet casing CAS, and the clamp band MNT holds the casing. The reference
+! speed is the rotor speed. The inside of the engine is not published: its dimensions, masses and stiffnesses are
+! inferred from the outline (README of examples/p400).
+
+@PARAMETERS {
+    @G_GRADE {2.5}                              ! balance quality grade of ISO 1940 [mm/s]
+    @W_MAX   {98000 * RPM}                      ! highest speed
+    @M_ROTOR {0.836636}                         ! rotor with both wheels [kg]
+    @U_WHEEL {0.5 * M_ROTOR * G_GRADE * 1e-3 / W_MAX}      ! permitted unbalance, half on each wheel [kg m]
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL}     { @YOUNG_MODULUS {2.10e11} @POISSON_RATIO {0.30} @DENSITY {7850} }
+    @MATERIAL_NAME {STAINLESS} { @YOUNG_MODULUS {1.93e11} @POISSON_RATIO {0.30} @DENSITY {7900} }
+    @MATERIAL_NAME {ALUMINUM}  { @YOUNG_MODULUS {7.0e10}  @POISSON_RATIO {0.33} @DENSITY {2800} }
+    @MATERIAL_NAME {CONNECTOR} { @YOUNG_MODULUS {1.93e11} @POISSON_RATIO {0.30} @DENSITY {1} }   ! rings at the steps
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROT} {
+        @SPEED_RATIO {1} @ELEMENT_LENGTH {0.005} @MATERIAL_NAME {STEEL} @SHEAR_COEFFICIENT {COWPER}
+        @SEGMENT { @X {0.0752, 0.1608} @OUTER_DIAMETER {0.0118} }
+        @SEGMENT { @X {0.1608, 0.2431} @OUTER_DIAMETER {0.0192} }
+        @SEGMENT { @X {0.2431, 0.2968} @OUTER_DIAMETER {0.0118} }
+    }
+    @SHAFT_NAME {TUN} {
+        @SPEED_RATIO {0} @ELEMENT_LENGTH {0.005} @MATERIAL_NAME {STEEL} @ROLE {CASING}
+        @SEGMENT { @X {0.1477, 0.2547} @OUTER_DIAMETER {0.034} @INNER_DIAMETER {0.030} }
+    }
+    @SHAFT_NAME {CAS} {
+        @SPEED_RATIO {0} @ELEMENT_LENGTH {0.01} @MATERIAL_NAME {STAINLESS} @ROLE {CASING}
+        @SEGMENT { @X {0.03, 0.06975}    @OUTER_DIAMETER {0.100} @INNER_DIAMETER {0.0970} @MATERIAL_NAME {ALUMINUM} }
+        @SEGMENT { @X {0.06975, 0.07025} @OUTER_DIAMETER {0.148} @INNER_DIAMETER {0.0970} @MATERIAL_NAME {CONNECTOR} }
+        @SEGMENT { @X {0.07025, 0.29675} @OUTER_DIAMETER {0.148} @INNER_DIAMETER {0.1468} }
+        @SEGMENT { @X {0.29675, 0.29725} @OUTER_DIAMETER {0.148} @INNER_DIAMETER {0.0910} @MATERIAL_NAME {CONNECTOR} }
+        @SEGMENT { @X {0.29725, 0.389}   @OUTER_DIAMETER {0.092} @INNER_DIAMETER {0.0910} }
+    }
+}
+@DISK_DEFINITION {
+    ! compressor and turbine wheels
+    @DISK_NAME {COMP}    { @LOCATION {ROT, 0.1016} @MASS {0.23} @TRANSVERSE_INERTIA {1.2e-4} @POLAR_INERTIA {1.9e-4} }
+    @DISK_NAME {TURB}    { @LOCATION {ROT, 0.2744} @MASS {0.30} @TRANSVERSE_INERTIA {1.0e-4} @POLAR_INERTIA {1.9e-4} }
+    ! nozzle guide vanes and the parts of the casing
+    @DISK_NAME {NGV}     { @LOCATION {TUN, 0.2547} @MASS {0.20} @TRANSVERSE_INERTIA {8.0e-5} @POLAR_INERTIA {1.6e-4} }
+    @DISK_NAME {STARTER} { @LOCATION {CAS, 0.030} @MASS {0.55} @TRANSVERSE_INERTIA {3.4375e-4}
+                           @POLAR_INERTIA {6.875e-4} }
+    @DISK_NAME {HOOD}    { @LOCATION {CAS, 0.080} @MASS {0.44} @TRANSVERSE_INERTIA {2.75e-4} @POLAR_INERTIA {5.5e-4} }
+    @DISK_NAME {DIFF}    { @LOCATION {CAS, 0.140} @MASS {0.45} @TRANSVERSE_INERTIA {2.8125e-4}
+                           @POLAR_INERTIA {5.625e-4} }
+    @DISK_NAME {BAND}    { @LOCATION {CAS, 0.146} @MASS {0.10} @TRANSVERSE_INERTIA {6.25e-5} @POLAR_INERTIA {1.25e-4} }
+    @DISK_NAME {COMB}    { @LOCATION {CAS, 0.220} @MASS {0.40} @TRANSVERSE_INERTIA {2.5e-4} @POLAR_INERTIA {5.0e-4} }
+    @DISK_NAME {FLANGE}  { @LOCATION {CAS, 0.297} @MASS {0.15} @TRANSVERSE_INERTIA {9.375e-5}
+                           @POLAR_INERTIA {1.875e-4} }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {B1}   { @POINT_A {ROT, 0.1477} @POINT_B {TUN, 0.1477} @STIFFNESS {7.5e6} @DAMPING {50} }
+    @LINK_NAME {B2}   { @POINT_A {ROT, 0.2547} @POINT_B {TUN, 0.2547} @STIFFNESS {7.5e6} @DAMPING {50} }
+    @LINK_NAME {LDIF} { @POINT_A {TUN, 0.1477} @POINT_B {CAS, 0.1477} @STIFFNESS {5e7} @TILT_STIFFNESS {2e4}
+                        @DAMPING {20} }
+    @LINK_NAME {LNGV} { @POINT_A {TUN, 0.2547} @POINT_B {CAS, 0.2547} @STIFFNESS {1e7} @TILT_STIFFNESS {2e3}
+                        @DAMPING {20} }
+    @LINK_NAME {MNT}  { @POINT_A {CAS, 0.146} @POINT_B {GROUND} @STIFFNESS {2e7} @TILT_STIFFNESS {1e5}
+                        @DAMPING {50} }
+}
+@UNBALANCE_DEFINITION {
+    ! the two wheels in phase (static) or opposed (couple)
+    @UNBALANCE_NAME {static_comp} { @LOCATION {ROT, 0.1016} @UNBALANCE {U_WHEEL} }
+    @UNBALANCE_NAME {static_turb} { @LOCATION {ROT, 0.2744} @UNBALANCE {U_WHEEL} }
+    @UNBALANCE_NAME {couple_comp} { @LOCATION {ROT, 0.1016} @UNBALANCE {U_WHEEL} }
+    @UNBALANCE_NAME {couple_turb} { @LOCATION {ROT, 0.2744} @UNBALANCE {U_WHEEL} @PHASE {180 * DEG} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {PROX_COMP} { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {ROT, 0.1016} }
+    @SENSOR_NAME {PROX_TURB} { @SENSOR_TYPE {DISPLACEMENT} @LOCATION {ROT, 0.2744} }
+    @SENSOR_NAME {ACC_BAND}  { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.146} }
+    @SENSOR_NAME {ACC_FRONT} { @SENSOR_TYPE {ACCELERATION} @LOCATION {CAS, 0.080} }
+}

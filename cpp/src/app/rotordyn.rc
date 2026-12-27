@@ -1,0 +1,24 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ * Copyright (c) 2026 RotorDyn Studio contributors
+ *
+ * rotordyn.rc - manifest of the programs for Windows, which build.sh compiles with windres. The arguments of a program
+ * and the file names that it opens are UTF-8 texts, so that a path can have letters of any language (Windows 10
+ * version 1903 or later), and a path can be longer than 260 characters if Windows is set up for it.
+ */
+1 24
+BEGIN
+"<?xml version='1.0' encoding='UTF-8' standalone='yes'?>\n"
+"<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'>\n"
+"<trustInfo xmlns='urn:schemas-microsoft-com:asm.v3'><security><requestedPrivileges>\n"
+"<requestedExecutionLevel level='asInvoker'/>\n"
+"</requestedPrivileges></security></trustInfo>\n"
+"<compatibility xmlns='urn:schemas-microsoft-com:compatibility.v1'><application>\n"
+"<supportedOS Id='{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}'/>\n"
+"</application></compatibility>\n"
+"<application xmlns='urn:schemas-microsoft-com:asm.v3'><windowsSettings>\n"
+"<activeCodePage xmlns='http://schemas.microsoft.com/SMI/2019/WindowsSettings'>UTF-8</activeCodePage>\n"
+"<longPathAware xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'>true</longPathAware>\n"
+"</windowsSettings></application>\n"
+"</assembly>\n"
+END

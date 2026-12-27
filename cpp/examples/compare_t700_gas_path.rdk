@@ -1,0 +1,130 @@
+! compare_t700_gas_path.rdk - steady states of the T700 gas path against the values that NASA published.
+!
+! Table B.1 of NASA TM-100991 (Ballin, 1988) gives three operating points of the T700-GE-700 at sea level on a standard
+! day, with the power turbine at 20,895 rpm. This deck computes them with the engine file t700_ballin.gpe, which holds
+! the component data of the same report. The fuel flow and the speed of the power turbine are given; the speed of the
+! gas generator is found from the balance of its torque.
+!
+! The torque of the power turbine is 3 to 7 percent higher than in the report. The gas properties of the program give a
+! higher temperature behind the combustor, and the cooling air is mixed before the power turbine by a balance of
+! enthalpy, for which the report uses a constant. gaspath/README.md describes both.
+!
+! run: rotordyn compare_t700_gas_path.rdk
+
+@INFORMATION {
+    @TITLE {"T700 gas path: comparison with NASA TM-100991"}
+    @TITLE_KO {"T700 가스 경로: NASA TM-100991과 비교"}
+    @DESCRIPTION {"Speed, torque, pressures and temperatures of the engine at three fuel flows, against the operating"
+                  " points that NASA published for the T700-GE-700."}
+    @DESCRIPTION_KO {"세 연료 유량에서 계산한 회전수, 토크, 압력, 온도를 NASA가 공개한 T700-GE-700의 작동점과 비교합니다."}
+    @RUN_TIME {1}
+    @INPUT {NP_RPM} { @LABEL {"Speed of the power turbine"} @LABEL_KO {"동력 터빈 회전수"} @UNIT {"rpm"} }
+}
+@PARAMETERS {
+    ! units of the report: pound per hour, foot-pound, pound per square inch, degree Rankine
+    @LB_HR {0.45359237 / 3600} @FT_LBF {1.3558179483314} @PSI {6894.757293168} @RANKINE {1 / 1.8}
+    @NP_RPM {20895} @NP {NP_RPM * RPM}                              ! speed of the power turbine
+    @W1 {476.3 * LB_HR} @W2 {349.3 * LB_HR} @W3 {267.7 * LB_HR}     ! fuel flows of the three points
+    ! The report gives the static pressure behind the compressor, the program the total pressure. Their ratio is the
+    ! constant K_Ps3 of the report
+    @K_PS3 {0.956}
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {POINTS} {
+        @ANALYSIS_TYPE {ENGINE_PERFORMANCE} @ENGINE_FILE {t700_ballin.gpe}
+        @SPOOL_SPEEDS {FREE, NP} @FUEL_FLOWS {W1, W2, W3}
+    }
+    ! states between the published points, for the lines of the graphs
+    @ANALYSIS_NAME {LINE} {
+        @ANALYSIS_TYPE {ENGINE_PERFORMANCE} @ENGINE_FILE {t700_ballin.gpe}
+        @SPOOL_SPEEDS {FREE, NP}
+        @FUEL_FLOWS {500 * LB_HR, 475 * LB_HR, 450 * LB_HR, 425 * LB_HR, 400 * LB_HR, 375 * LB_HR, 350 * LB_HR,
+                     325 * LB_HR, 300 * LB_HR, 275 * LB_HR, 250 * LB_HR}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {NG_1} {
+        @FILE_NAME {POINTS} @COLUMN {speed_1} @ROW {1} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {41638}
+        @LABEL {"Speed of the gas generator, fuel 216 kg/h"} @LABEL_KO {"가스 발생기 회전수, 연료 216 kg/h"}
+        @SOURCE {"NASA TM-100991, Table B.1"} @SOURCE_KO {"NASA TM-100991, 표 B.1"}
+    }
+    @RESULT_NAME {NG_2} {
+        @FILE_NAME {POINTS} @COLUMN {speed_1} @ROW {2} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {39768}
+        @LABEL {"Speed of the gas generator, fuel 158 kg/h"} @LABEL_KO {"가스 발생기 회전수, 연료 158 kg/h"}
+        @SOURCE {"NASA TM-100991, Table B.1"} @SOURCE_KO {"NASA TM-100991, 표 B.1"}
+    }
+    @RESULT_NAME {NG_3} {
+        @FILE_NAME {POINTS} @COLUMN {speed_1} @ROW {3} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {38072}
+        @LABEL {"Speed of the gas generator, fuel 121 kg/h"} @LABEL_KO {"가스 발생기 회전수, 연료 121 kg/h"}
+        @SOURCE {"NASA TM-100991, Table B.1"} @SOURCE_KO {"NASA TM-100991, 표 B.1"}
+    }
+    @RESULT_NAME {TORQUE_1} {
+        @FILE_NAME {POINTS} @COLUMN {torque_2} @ROW {1} @UNIT {"N m"} @REFERENCE {229.0 * FT_LBF}
+        @LABEL {"Torque of the power turbine, fuel 216 kg/h"} @LABEL_KO {"동력 터빈 토크, 연료 216 kg/h"}
+        @SOURCE {"NASA TM-100991, Table B.1"} @SOURCE_KO {"NASA TM-100991, 표 B.1"}
+    }
+    @RESULT_NAME {TORQUE_2} {
+        @FILE_NAME {POINTS} @COLUMN {torque_2} @ROW {2} @UNIT {"N m"} @REFERENCE {138.9 * FT_LBF}
+        @LABEL {"Torque of the power turbine, fuel 158 kg/h"} @LABEL_KO {"동력 터빈 토크, 연료 158 kg/h"}
+        @SOURCE {"NASA TM-100991, Table B.1"} @SOURCE_KO {"NASA TM-100991, 표 B.1"}
+    }
+    @RESULT_NAME {TORQUE_3} {
+        @FILE_NAME {POINTS} @COLUMN {torque_2} @ROW {3} @UNIT {"N m"} @REFERENCE {76.06 * FT_LBF}
+        @LABEL {"Torque of the power turbine, fuel 121 kg/h"} @LABEL_KO {"동력 터빈 토크, 연료 121 kg/h"}
+        @SOURCE {"NASA TM-100991, Table B.1"} @SOURCE_KO {"NASA TM-100991, 표 B.1"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {SPEED} {
+        @FILE_NAME {LINE} @X {fuel_flow} @X_SCALE {3600} @X_LABEL {"Fuel flow [kg/h]"} @X_LABEL_KO {"연료 유량 [kg/h]"}
+        @TITLE {"Speed of the gas generator"} @TITLE_KO {"가스 발생기 회전수"}
+        @Y_LABEL {"Speed [rpm]"} @Y_LABEL_KO {"회전수 [rpm]"}
+        @CURVE {speed_1} {
+            @SCALE {1 / RPM} @LABEL {"computed"} @LABEL_KO {"계산"}
+            @POINTS { @X {3600 * W1, 3600 * W2, 3600 * W3} @Y {41638, 39768, 38072} @LABEL {"NASA TM-100991"} }
+        }
+    }
+    @GRAPH_NAME {TORQUE} {
+        @FILE_NAME {LINE} @X {fuel_flow} @X_SCALE {3600} @X_LABEL {"Fuel flow [kg/h]"} @X_LABEL_KO {"연료 유량 [kg/h]"}
+        @TITLE {"Torque of the power turbine"} @TITLE_KO {"동력 터빈 토크"}
+        @Y_LABEL {"Torque [N m]"} @Y_LABEL_KO {"토크 [N m]"}
+        @CURVE {torque_2} {
+            @LABEL {"computed"} @LABEL_KO {"계산"}
+            @POINTS { @X {3600 * W1, 3600 * W2, 3600 * W3} @Y {229.0 * FT_LBF, 138.9 * FT_LBF, 76.06 * FT_LBF}
+                      @LABEL {"NASA TM-100991"} }
+        }
+    }
+    @GRAPH_NAME {PRESSURE} {
+        @FILE_NAME {LINE} @X {fuel_flow} @X_SCALE {3600} @X_LABEL {"Fuel flow [kg/h]"} @X_LABEL_KO {"연료 유량 [kg/h]"}
+        @TITLE {"Pressures behind the compressor and before the power turbine"}
+        @TITLE_KO {"압축기 출구와 동력 터빈 입구의 압력"}
+        @Y_LABEL {"Pressure [kPa]"} @Y_LABEL_KO {"압력 [kPa]"}
+        @CURVE {CMP.total_pressure} {
+            @SCALE {1e-3 * K_PS3} @LABEL {"compressor, static, computed"} @LABEL_KO {"압축기 출구 정압, 계산"}
+            @POINTS { @X {3600 * W1, 3600 * W2, 3600 * W3}
+                      @Y {1e-3 * 176.34 * PSI, 1e-3 * 142.13 * PSI, 1e-3 * 114.27 * PSI}
+                      @LABEL {"compressor, NASA TM-100991"} @LABEL_KO {"압축기 출구, NASA TM-100991"} }
+        }
+        @CURVE {GGT.total_pressure} {
+            @SCALE {1e-3} @LABEL {"power turbine, computed"} @LABEL_KO {"동력 터빈 입구, 계산"}
+            @POINTS { @X {3600 * W1, 3600 * W2, 3600 * W3}
+                      @Y {1e-3 * 37.42 * PSI, 1e-3 * 30.66 * PSI, 1e-3 * 25.54 * PSI}
+                      @LABEL {"power turbine, NASA TM-100991"} @LABEL_KO {"동력 터빈 입구, NASA TM-100991"} }
+        }
+    }
+    @GRAPH_NAME {TEMPERATURE} {
+        @FILE_NAME {LINE} @X {fuel_flow} @X_SCALE {3600} @X_LABEL {"Fuel flow [kg/h]"} @X_LABEL_KO {"연료 유량 [kg/h]"}
+        @TITLE {"Gas temperatures before the turbines"} @TITLE_KO {"터빈 입구의 가스 온도"}
+        @Y_LABEL {"Total temperature [K]"} @Y_LABEL_KO {"전온도 [K]"}
+        @CURVE {GGT.inlet_temperature} {
+            @LABEL {"gas-generator turbine, computed"} @LABEL_KO {"가스 발생기 터빈, 계산"}
+            @POINTS { @X {3600 * W1, 3600 * W2, 3600 * W3} @Y {2292 * RANKINE, 2102 * RANKINE, 1982 * RANKINE}
+                      @LABEL {"gas-generator turbine, NASA TM-100991"} @LABEL_KO {"가스 발생기 터빈, NASA TM-100991"} }
+        }
+        @CURVE {PT.inlet_temperature} {
+            @LABEL {"power turbine, computed"} @LABEL_KO {"동력 터빈, 계산"}
+            @POINTS { @X {3600 * W1, 3600 * W2, 3600 * W3} @Y {1632 * RANKINE, 1501 * RANKINE, 1424 * RANKINE}
+                      @LABEL {"power turbine, NASA TM-100991"} @LABEL_KO {"동력 터빈, NASA TM-100991"} }
+        }
+    }
+}

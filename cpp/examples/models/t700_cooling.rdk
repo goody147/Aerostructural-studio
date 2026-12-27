@@ -1,0 +1,173 @@
+! t700_cooling.rdk - thermal model of the gas generator of a T700-class turboshaft engine that cools at rest after a
+! shutdown. The model of the shafts, models/t700_shafts.rdk, is included by it.
+!
+! The gas path gives the state of the engine before the shutdown, the disks of the shaft model get their metal, and
+! the films of the running engine give the temperatures at the shutdown. The regions state where each length of the
+! rotor lies while it cools.
+!
+! Every thermal input is an assumption: the layout of the gas path is inferred, and the films, the regions and the
+! clearances are assumed. The results show orders of magnitude and trends. This is not manufacturer data.
+
+@INCLUDE {t700_shafts.rdk}
+
+@PARAMETERS {
+    @FUEL_LB_HR {125}         ! fuel flow of the engine before the shutdown [lb/hr]: ground idle
+    @T_AMB      {30}          ! temperature of the ambient air [deg C]
+    @H_SCALE    {1}           ! scale of all films of the running engine
+}
+@ENGINE_POINT_DEFINITION {
+    ! operating point before the shutdown: the power turbine turns at 20,900 rpm, and the speed of the gas
+    ! generator is found from zero net torque
+    @ENGINE_POINT_NAME {IDLE} {
+        @ENGINE_FILE {t700_ballin.gpe}
+        @SPOOL_SPEEDS {FREE, 20900 * RPM}
+        @FUEL_FLOWS {FUEL_LB_HR * 0.45359237 / 3600}
+    }
+}
+@PARAMETERS {
+    ! point of the gas path: speed of the gas generator [rad/s], total temperatures [deg C], delivery pressure
+    @OM {IDLE_speed_1} @T2 {IDLE_INL_total_temperature - 273.15} @T3 {IDLE_CMP_total_temperature - 273.15}
+    @P3 {IDLE_CMP_total_pressure} @T41 {IDLE_BRN_total_temperature - 273.15}
+    @T45 {IDLE_GGT_total_temperature - 273.15}
+    ! inferred radii of the flow path [m]: hubs and tips of the five axial stages, impeller, hub and tip of the turbine
+    @R_C1 {0.06} @R_C2 {0.064} @R_C3 {0.068} @R_C4 {0.071} @R_C5 {0.074} @R_K1 {0.105} @R_K2 {0.1} @R_K3 {0.095}
+    @R_K4 {0.09} @R_K5 {0.086} @R_IMP {0.125} @R_TH {0.093} @R_TT {0.115}
+    ! assumed: share of the temperature rise of the compressor in the axial stages, weight of the gas in the rim
+    ! temperature of the turbine, heating of the cooling air [K], oil at the bearings No. 3 and No. 4 [deg C],
+    ! coefficient and width of the bearing bands, factor of a disk face in a cavity between rotor and stator,
+    ! margin of the radial limits of the films
+    @AXIAL_SHARE {0.6} @RIM_ETA {0.5} @COOL_RISE {30} @T_OIL_3 {100} @T_OIL_4 {120} @H_BEARING {2000}
+    @W_BEARING {0.012} @FACE_FACTOR {0.5} @GAP {1e-6}
+    ! shaft: its ends, the bearings No. 3 and No. 4, the outer radius under the inlet stub and at the mid shaft
+    @X_LO {0.136016} @X_HI {0.780844} @X_B3 {0.187198} @X_B4 {0.62143} @R_STUB {0.021516} @R_MID {0.024124}
+    ! temperatures behind the stages: equal rise in the five axial stages, equal drop in the two turbine stages
+    @TAX {T2 + AXIAL_SHARE * (T3 - T2)} @DTC {(1 / 5) * (TAX - T2)} @TC1 {T2 + DTC} @TC2 {TC1 + DTC}
+    @TC3 {TC2 + DTC} @TC4 {TC3 + DTC} @TC5 {TC4 + DTC} @DTT {(1 / 2) * (T45 - T41)} @TT1 {T41 + DTT}
+    @TT2 {TT1 + DTT} @T_COOL {T3 + COOL_RISE}
+    ! assumed pressure along the compressor; relative gas temperature and rim gas temperature of the turbine
+    @PC1 {101325 + (P3 - 101325) * 0.5 / 6} @PC2 {101325 + (P3 - 101325) * 1.5 / 6}
+    @PC3 {101325 + (P3 - 101325) * 2.5 / 6} @PC4 {101325 + (P3 - 101325) * 3.5 / 6}
+    @PC5 {101325 + (P3 - 101325) * 4.5 / 6} @TREL1 {T41 - 0.5 * (T41 - TT1)} @TREL2 {TT1 - 0.5 * (TT1 - TT2)}
+    @TRIM1 {T_COOL + RIM_ETA * (TREL1 - T_COOL)} @TRIM2 {T_COOL + RIM_ETA * (TREL2 - T_COOL)}
+    ! mean gas temperatures of the compressor rims and of the turbine rims
+    @T_GAS_C {(0.5 * (T2 + TC1) + 0.5 * (TC1 + TC2) + 0.5 * (TC2 + TC3) + 0.5 * (TC3 + TC4) + 0.5 * (TC4 + TC5)) / 5}
+    @T_GAS_T {(TREL1 + TREL2) / 2}
+}
+@THERMAL_MATERIAL_DEFINITION {
+    @THERMAL_MATERIAL_NAME {ti64} { @CLASS {TI64} }
+    @THERMAL_MATERIAL_NAME {in718} { @CLASS {IN718} }
+}
+@THERMAL_MODEL_DEFINITION {
+    @BODY {GG}
+    @LEVEL {2}
+    @HARMONICS {1}
+    @THETA {1}
+    @TEMPERATURE_OFFSET {273.15}
+    @PICARD_ITERATIONS {2}
+    @CELL_SIZE {0.002}
+    @MATERIAL_FROM_SHAFT {YES}
+    ! disks of the layout: disk of the lateral model, rim radius, thermal material, inner radius, core radius
+    @DISK_LAYOUT {GG_C1, R_C1, ti64, BORE, 0.02934}
+    @DISK_LAYOUT {GG_C2, R_C2, ti64, BORE, 0.047596}
+    @DISK_LAYOUT {GG_C3, R_C3, ti64, BORE, 0.054442}
+    @DISK_LAYOUT {GG_C4, R_C4, ti64, BORE, 0.05542}
+    @DISK_LAYOUT {GG_C5, R_C5, ti64, BORE, 0.05542}
+    @DISK_LAYOUT {GG_IMP, R_IMP, ti64, BORE, 0.047596}
+    @DISK_LAYOUT {GG_T1, R_TH, in718, BORE, 0.036512}
+    @DISK_LAYOUT {GG_T2, R_TH, in718, BORE, 0.051182}
+    ! films of the running engine: name, surface, span, coefficient, temperature, radial limits
+    @RUNNING_FILM {inlet_stub, OUTER, X_LO, GG_C1_X0,
+                   H_SCALE * h_rotating_cylinder(OM, 2 * R_STUB, T2 + 273.15, 101325), T2}
+    @RUNNING_FILM {C1_rim, OUTER, GG_C1_X0, GG_C1_X1,
+                   H_SCALE * h_rim(OM, R_C1, GG_C1_WIDTH, 0.5 * (T2 + TC1) + 273.15, PC1), 0.5 * (T2 + TC1),
+                   R_C1 - GAP, 1e30}
+    @RUNNING_FILM {C1_faces_drum, OUTER, GG_C1_X0 - 1e-6, GG_C2_X0 - 1e-6,
+                   H_SCALE * h_free_disk(OM, R_C1, T2 + 273.15, PC1, FACE_FACTOR), TC1, -1e30, R_C1 - GAP}
+    @RUNNING_FILM {C2_rim, OUTER, GG_C2_X0, GG_C2_X1,
+                   H_SCALE * h_rim(OM, R_C2, GG_C2_WIDTH, 0.5 * (TC1 + TC2) + 273.15, PC2), 0.5 * (TC1 + TC2),
+                   R_C2 - GAP, 1e30}
+    @RUNNING_FILM {C2_faces_drum, OUTER, GG_C2_X0 - 1e-6, GG_C3_X0 - 1e-6,
+                   H_SCALE * h_free_disk(OM, R_C2, TC1 + 273.15, PC2, FACE_FACTOR), TC2, -1e30, R_C2 - GAP}
+    @RUNNING_FILM {C3_rim, OUTER, GG_C3_X0, GG_C3_X1,
+                   H_SCALE * h_rim(OM, R_C3, GG_C3_WIDTH, 0.5 * (TC2 + TC3) + 273.15, PC3), 0.5 * (TC2 + TC3),
+                   R_C3 - GAP, 1e30}
+    @RUNNING_FILM {C3_faces_drum, OUTER, GG_C3_X0 - 1e-6, GG_C4_X0 - 1e-6,
+                   H_SCALE * h_free_disk(OM, R_C3, TC2 + 273.15, PC3, FACE_FACTOR), TC3, -1e30, R_C3 - GAP}
+    @RUNNING_FILM {C4_rim, OUTER, GG_C4_X0, GG_C4_X1,
+                   H_SCALE * h_rim(OM, R_C4, GG_C4_WIDTH, 0.5 * (TC3 + TC4) + 273.15, PC4), 0.5 * (TC3 + TC4),
+                   R_C4 - GAP, 1e30}
+    @RUNNING_FILM {C4_faces_drum, OUTER, GG_C4_X0 - 1e-6, GG_C5_X0 - 1e-6,
+                   H_SCALE * h_free_disk(OM, R_C4, TC3 + 273.15, PC4, FACE_FACTOR), TC4, -1e30, R_C4 - GAP}
+    @RUNNING_FILM {C5_rim, OUTER, GG_C5_X0, GG_C5_X1,
+                   H_SCALE * h_rim(OM, R_C5, GG_C5_WIDTH, 0.5 * (TC4 + TC5) + 273.15, PC5), 0.5 * (TC4 + TC5),
+                   R_C5 - GAP, 1e30}
+    @RUNNING_FILM {C5_faces_drum, OUTER, GG_C5_X0 - 1e-6, GG_IMP_X0 - 1e-6,
+                   H_SCALE * h_free_disk(OM, R_C5, TC4 + 273.15, PC5, FACE_FACTOR), TC5, -1e30, R_C5 - GAP}
+    @RUNNING_FILM {impeller_tip, OUTER, GG_IMP_X0, GG_IMP_X1,
+                   H_SCALE * h_rim(OM, R_IMP, GG_IMP_WIDTH, T3 + 273.15, P3), T3, R_IMP - GAP, 1e30}
+    @RUNNING_FILM {impeller_front_face, OUTER, GG_IMP_X0 - 1e-6, GG_IMP_X0 + 1e-6,
+                   H_SCALE * h_free_disk(OM, R_IMP, 0.5 * (TAX + T3) + 273.15, P3, FACE_FACTOR) / FACE_FACTOR,
+                   0.5 * (TAX + T3)}
+    @RUNNING_FILM {impeller_back_face, OUTER, GG_IMP_X1 - 1e-6, GG_IMP_X1 + 1e-6,
+                   H_SCALE * h_free_disk(OM, R_IMP, 0.5 * (TAX + T3) + 273.15, P3, FACE_FACTOR), T3}
+    @RUNNING_FILM {mid_shaft, OUTER, GG_IMP_X1 + 1e-6, GG_T1_X0,
+                   H_SCALE * h_rotating_cylinder(OM, 2 * R_MID, T3 + 273.15, P3), T3}
+    @RUNNING_FILM {T1_rim, OUTER, GG_T1_X0, GG_T1_X1,
+                   H_SCALE * h_rim(OM, R_TH, GG_T1_WIDTH, TRIM1 + 273.15, P3 * 0.6), TRIM1, R_TH - GAP, 1e30}
+    @RUNNING_FILM {T1_front_face, OUTER, GG_T1_X0 - 1e-6, GG_T1_X0 + 1e-6,
+                   H_SCALE * h_free_disk(OM, R_TH, T_COOL + 273.15, P3, FACE_FACTOR), T_COOL}
+    @RUNNING_FILM {T1_faces_shaft, OUTER, GG_T1_X0, GG_T2_X0,
+                   H_SCALE * h_free_disk(OM, R_TH, T_COOL + 273.15, P3, FACE_FACTOR), T_COOL, -1e30, R_TH - GAP}
+    @RUNNING_FILM {T2_rim, OUTER, GG_T2_X0, GG_T2_X1,
+                   H_SCALE * h_rim(OM, R_TH, GG_T2_WIDTH, TRIM2 + 273.15, P3 * 0.4), TRIM2, R_TH - GAP, 1e30}
+    @RUNNING_FILM {T2_faces_shaft, OUTER, GG_T2_X0 - 1e-6, X_HI,
+                   H_SCALE * h_free_disk(OM, R_TH, T_COOL + 273.15, P3, FACE_FACTOR), T_COOL, -1e30, R_TH - GAP}
+    @RUNNING_FILM {bore_compressor, BORE, X_LO, GG_IMP_X1, 100 * H_SCALE, 0.5 * (T2 + T3)}
+    @RUNNING_FILM {bore_mid_and_turbine, BORE, GG_IMP_X1, X_HI, 100 * H_SCALE, T_COOL}
+    @RUNNING_FILM {bearing_x_0.187, OUTER, X_B3 - 0.5 * W_BEARING, X_B3 + 0.5 * W_BEARING, H_BEARING, T_OIL_3}
+    @RUNNING_FILM {bearing_x_0.621, OUTER, X_B4 - 0.5 * W_BEARING, X_B4 + 0.5 * W_BEARING, H_BEARING, T_OIL_4}
+    @RUNNING_ITERATIONS {4}
+    @RUNNING_START_TEMPERATURE {0.5 * (T3 + T41)}
+    @AMBIENT_TEMPERATURE {T_AMB}
+}
+@REGION_DEFINITION {
+    @REGION_NAME {C_compressor_rims} {
+        @SITUATION {OPEN_GAS_PATH} @SPAN {GG_C1_X0, GG_C5_X1} @RADII {R_C1 - GAP, 1e30}
+        @ROTOR_DIAMETER {2 * ((R_C1 + R_C2 + R_C3 + R_C4 + R_C5) / 5)} @ROTOR_EMISSIVITY {0.55} @SCALE {1}
+        @CASING_DIAMETER {2 * ((R_K1 + R_K2 + R_K3 + R_K4 + R_K5) / 5)} @FLOW_FORM {BOTH} @NETWORK {RING}
+        @DEPOSIT_HARMONIC {1} @CASING_EMISSIVITY {0.55} @CASING_WALL {0.003} @CASING_CONDUCTIVITY {15}
+        @CASING_HEAT_CAPACITY {4e6} @CASING_CAPACITY_FACTOR {3}
+        @CASING_TEMPERATURE {T_AMB + 0.9 * (0.5 * (T_GAS_C + T3) - T_AMB)} @AMBIENT_COEFFICIENT {9}
+        @CASING_STILL_AIR {YES} @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4} @DRAFT {0.5} @DRAFT_GAIN {1.5}
+        @RANGE {EMISSIVITY, 0.3, 0.8} @RANGE {AMBIENT_COEFFICIENT, 3, 15} @RANGE {DRAFT, 0, 1}
+    }
+    @REGION_NAME {I_impeller_tip} {
+        @SITUATION {OPEN_GAS_PATH} @SPAN {GG_IMP_X0, GG_IMP_X1} @RADII {R_IMP - GAP, 1e30}
+        @ROTOR_DIAMETER {2 * R_IMP} @ROTOR_EMISSIVITY {0.55} @SCALE {1} @CASING_DIAMETER {2 * (R_IMP + 0.02)}
+        @FLOW_FORM {BOTH} @NETWORK {RING} @DEPOSIT_HARMONIC {1} @CASING_EMISSIVITY {0.55} @CASING_WALL {0.003}
+        @CASING_CONDUCTIVITY {15} @CASING_HEAT_CAPACITY {4e6} @CASING_CAPACITY_FACTOR {3}
+        @CASING_TEMPERATURE {T_AMB + 0.9 * (T3 - T_AMB)} @AMBIENT_COEFFICIENT {9} @CASING_STILL_AIR {YES}
+        @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4} @DRAFT {0.5} @DRAFT_GAIN {1.5} @RANGE {EMISSIVITY, 0.3, 0.8}
+        @RANGE {AMBIENT_COEFFICIENT, 3, 15} @RANGE {DRAFT, 0, 1}
+    }
+    @REGION_NAME {M_mid_shaft} {
+        @SITUATION {SEALED_ANNULUS} @SPAN {GG_IMP_X1, GG_T1_X0} @ROTOR_DIAMETER {0.058} @ROTOR_EMISSIVITY {0.55}
+        @SCALE {1} @CASING_DIAMETER {0.18} @FLOW_FORM {BOTH} @NETWORK {RING} @DEPOSIT_HARMONIC {1}
+        @CASING_EMISSIVITY {0.55} @CASING_WALL {0.003} @CASING_CONDUCTIVITY {15} @CASING_HEAT_CAPACITY {4e6}
+        @CASING_CAPACITY_FACTOR {3} @CASING_TEMPERATURE {T_AMB + 0.9 * (T3 - T_AMB)} @AMBIENT_COEFFICIENT {9}
+        @CASING_STILL_AIR {YES} @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4} @RANGE {EMISSIVITY, 0.3, 0.8}
+        @RANGE {AMBIENT_COEFFICIENT, 3, 15}
+    }
+    @REGION_NAME {T_turbine_rims} {
+        @SITUATION {OPEN_GAS_PATH} @SPAN {GG_T1_X0, X_HI} @RADII {R_TH - GAP, 1e30} @ROTOR_DIAMETER {2 * R_TH}
+        @ROTOR_EMISSIVITY {0.55} @SCALE {1} @CASING_DIAMETER {2 * R_TT} @FLOW_FORM {BOTH} @NETWORK {RING}
+        @DEPOSIT_HARMONIC {1} @CASING_EMISSIVITY {0.55} @CASING_WALL {0.003} @CASING_CONDUCTIVITY {15}
+        @CASING_HEAT_CAPACITY {4e6} @CASING_CAPACITY_FACTOR {3}
+        @CASING_TEMPERATURE {T_COOL + 0.5 * (T_GAS_T - T_COOL)} @AMBIENT_COEFFICIENT {9} @CASING_STILL_AIR {YES}
+        @AMBIENT_FIRST_HARMONIC {-0.37} @RATIO {1.4} @DRAFT {0.5} @DRAFT_GAIN {1.5} @RANGE {EMISSIVITY, 0.3, 0.8}
+        @RANGE {AMBIENT_COEFFICIENT, 3, 15} @RANGE {DRAFT, 0, 1}
+    }
+    @REGION_NAME {compressor_drum} {
+        @SITUATION {CAVITY} @SPAN {0.2214, 0.4734} @EMISSIVITY {0.55}
+    }
+}

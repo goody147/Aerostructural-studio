@@ -1,0 +1,59 @@
+! thermal_regions.rdk - film regions of a rotor at rest and the study of its thermal bow (tests/t_study.cpp).
+!
+! A hollow rotor of four segments with a disk on two bearings. The thermal model takes its sections and its thermal
+! materials from the shaft and finds the core radius of the disk. Three regions surround the rotor: still air at the
+! front, a sealed annulus around the middle and an open gas path around the hot end; the bore of the middle is a
+! closed cavity. The outer surface of the disk has no region.
+
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {2.0e11} @POISSON_RATIO {0.3} @DENSITY {7850} }
+    @MATERIAL_NAME {HOT_NI} { @YOUNG_MODULUS {2.0e11} @POISSON_RATIO {0.3} @DENSITY {8200} }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROT} {
+        @SPEED_RATIO {1} @ELEMENT_LENGTH {0.02}
+        @SEGMENT { @X {0.00, 0.10} @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {0.040} @INNER_DIAMETER {0.020} }
+        @SEGMENT { @X {0.10, 0.12} @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {0.120} @INNER_DIAMETER {0.020} }
+        @SEGMENT { @X {0.12, 0.30} @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {0.050} @INNER_DIAMETER {0.030} }
+        @SEGMENT { @X {0.30, 0.42} @MATERIAL_NAME {HOT_NI} @OUTER_DIAMETER {0.060} @INNER_DIAMETER {0.040} }
+    }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {B1} { @POINT_A {ROT, 0.02} @STIFFNESS {5.0e7} @DAMPING {800} }
+    @LINK_NAME {B2} { @POINT_A {ROT, 0.40} @STIFFNESS {3.0e7} @DAMPING {600} }
+}
+@THERMAL_MODEL_DEFINITION {
+    @BODY {ROT}
+    @LEVEL {1}
+    @CELL_SIZE {0.01}
+    @PICARD_ITERATIONS {2}
+    @INITIAL_TEMPERATURE {0.0, 150, 0.12, 250, 0.30, 400, 0.42, 520}
+    @AMBIENT_TEMPERATURE {25}
+    @CORE_DETECTION {1.5, 0.5}
+}
+@REGION_DEFINITION {
+    @REGION_NAME {FRONT} { @SITUATION {STILL_AIR} @SPAN {-1, 0.10} }
+    @REGION_NAME {MID} { @SITUATION {SEALED_ANNULUS} @SPAN {0.12, 0.30} @CASING_DIAMETER {0.09} }
+    @REGION_NAME {HOT} {
+        @SITUATION {OPEN_GAS_PATH} @SPAN {0.30, 0.42} @CASING_DIAMETER {0.10}
+        @CASING_TEMPERATURE {300} @CASING_CAPACITY_FACTOR {2}
+        @DRAFT {0.6} @RANGE {DRAFT, 0.2, 1.0}
+    }
+    @REGION_NAME {DRUM} { @SITUATION {CAVITY} @SPAN {0.12, 0.30} @EMISSIVITY {0.6} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {STUDY} {
+        @ANALYSIS_TYPE {THERMAL_STUDY}
+        @END_TIME {1800} @TIME_STEP {30} @OUTPUT_EVERY {2}
+        @CLEARANCE {DISK, 0.11, 3.0e-4} @CLEARANCE {END, 0.42, 5.0e-4}
+        @SPEED_RANGE {1000 * RPM, 30000 * RPM, 30}
+        @SAMPLES {32} @SEED {7}
+    }
+    @ANALYSIS_NAME {UPPER} {
+        @ANALYSIS_TYPE {THERMAL_BOW}
+        @END_TIME {1800} @TIME_STEP {30} @OUTPUT_EVERY {2}
+        @FLOW_FORM {STAGNANT_CAP}
+        @INPUT_POSITION {FIRST_HARMONIC, 1} @INPUT_POSITION {EMISSIVITY, -0.5}
+    }
+    @ANALYSIS_NAME {FIRST} { @ANALYSIS_TYPE {THERMAL_BOW} @END_TIME {600} @TIME_STEP {30} }
+}

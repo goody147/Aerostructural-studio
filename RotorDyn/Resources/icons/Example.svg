@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 33 H22 V22 H30 V33 H58 V43 H30 V54 H22 V43 H6 Z" stroke="#1f5fa8" stroke-width="3" fill="#cfe0f5"/>
+<path d="M3 38 H61" stroke="#222222" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="6" y="16" font-family="sans-serif" font-size="14" fill="#c0392b" stroke="none" font-weight="bold">F404</text>
+</g>
+</svg>

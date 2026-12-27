@@ -1,0 +1,19 @@
+! Constants of the engine tests: inferred TPE331-class single-spool gas path (gaspath/data/tpe331qp5.gpe, blade rows
+! inferred from the cycle design point), gearbox and propeller of the gearbox check.
+@PARAMETERS {
+    @TO_RPM   {30 / PI}                                   ! rad/s to rpm
+    @N100     {41730}                                     ! design speed [rpm]
+    @GEAR     {26.2287}                                   ! gearbox ratio
+    @J_PROP   {35}                                        ! propeller [kg m^2]
+    @J_ROTOR  {0.08}                                      ! spool [kg m^2]
+    @J_SPOOL  {(J_PROP + GEAR * GEAR * J_ROTOR) / (GEAR * GEAR)}   ! spool with the propeller reflected
+    @W100     {N100 / TO_RPM}                             ! design speed [rad/s]
+    @WF_DES   {0.07106668896473085}                       ! design fuel flow [kg/s]
+    ! dynamometer: 1.3047620542911756e-3 ft lbf / rpm^2 at the propeller shaft
+    @C_DYNO   {1.3047620542911756e-03 * 1.3558179483314004 * TO_RPM * TO_RPM}
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {FUEL_CUT} {    ! design flow to 0.02 s, zero from 0.07 s
+        @EXPRESSION {if(t <= 0.02, WF_DES, if(t >= 0.07, 0, WF_DES * (0.07 - t) / 0.05))}
+    }
+}

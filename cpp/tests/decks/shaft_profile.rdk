@@ -1,0 +1,54 @@
+! shaft_profile.rdk - a wheel on a shaft of two materials (tests/t_shaft.cpp).
+!
+! The segments of the shaft and the mass and inertias of the wheel come from the outline of the rotor. The thermal
+! model takes the same outline, and the core radius of the wheel from the shaft. Units: m, kg, s, N, rad, deg C.
+
+@PARAMETERS {
+    @R_RIM {0.075} @R_ROUND {0.003} @R_FILLET {0.004}
+    @K_BEARING {2.0e7} @C_BEARING {500.0}
+}
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {steel} { @YOUNG_MODULUS {2.06e11} @POISSON_RATIO {0.3} @DENSITY {7850.0} }
+    @MATERIAL_NAME {titanium} { @YOUNG_MODULUS {1.14e11} @POISSON_RATIO {0.33} @DENSITY {4430.0} }
+}
+@PROFILE_DEFINITION {
+    @PROFILE_NAME {ROTOR} {
+        @OUTER {0.0, 0.020,  0.10, 0.020,  0.13, 0.030,  0.15, 0.030,
+                ARC, 0.15 + R_FILLET, 0.030 + R_FILLET, 0.15, 0.030 + R_FILLET, CCW,   ! fillet of the front face
+                0.15 + R_FILLET, R_RIM,  0.170 - R_ROUND, R_RIM,
+                ARC, 0.170, R_RIM - R_ROUND, 0.170 - R_ROUND, R_RIM - R_ROUND, CW,
+                0.185, 0.035,  0.185, 0.025,  0.30, 0.025}                      ! cone of the back side
+        @BORE {0.0, 0.008,  0.12, 0.008,  0.16, 0.012,  0.30, 0.012}
+    }
+}
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROT} {
+        @SPEED_RATIO {1.0} @ELEMENT_LENGTH {0.01}
+        @PROFILE {ROTOR} @MATERIAL_NAME {steel} @MATERIAL_SPAN {0.16, 0.30, titanium}
+        @TAPER_LENGTH {0.004} @DISK_DETECTION {1.5, 0.5} @DISK_NAMES {WHEEL}
+    }
+}
+@LINK_DEFINITION {
+    @LINK_NAME {B1} { @POINT_A {ROT, 0.03} @STIFFNESS {K_BEARING} @DAMPING {C_BEARING} }
+    @LINK_NAME {B2} { @POINT_A {ROT, 0.28} @STIFFNESS {K_BEARING} @DAMPING {C_BEARING}
+                      @TILT_STIFFNESS {2.0e4} @TILT_DAMPING {5.0} }
+}
+@UNBALANCE_DEFINITION { @UNBALANCE_NAME {U} { @LOCATION {ROT, WHEEL_X} @UNBALANCE {2.0e-5} } }
+@THERMAL_MATERIAL_DEFINITION {
+    @THERMAL_MATERIAL_NAME {steel} { @CLASS {STEEL} }
+    @THERMAL_MATERIAL_NAME {titanium} { @CLASS {TI64} }
+}
+@THERMAL_MODEL_DEFINITION {
+    @BODY {ROT} @LEVEL {1} @MATERIAL_FROM_SHAFT {YES} @PROFILE {ROTOR} @INITIAL_TEMPERATURE {250.0}
+}
+@FILM_DEFINITION {
+    @FILM_NAME {AIR} { @FILM_TYPE {CONSTANT} @SURFACE {OUTER} @COEFFICIENT {12.0, -4.0} @SINK_TEMPERATURE {20.0} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {data} { @ANALYSIS_TYPE {MODEL_DATA} @SPEED {1000.0} }
+    @ANALYSIS_NAME {camp} { @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0.0, 6000.0, 4} @NUMBER_OF_MODES {8} @ORDERS {1} }
+    @ANALYSIS_NAME {resp} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @SPEED_RANGE {200.0, 6000.0, 30} @OUTPUTS {F:B1, F:B2, M:B2, D:WHEEL}
+    }
+    @ANALYSIS_NAME {bow} { @ANALYSIS_TYPE {THERMAL_BOW} @END_TIME {3600.0} @TIME_STEP {30.0} }
+}

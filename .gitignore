@@ -1,0 +1,22 @@
+# binaries: in the package of a release, or built from the sources
+bin/
+cpp/build/
+gaspath/build/
+
+# results of runs and tests, own decks and settings of the page of the program
+*_results/
+out/
+runs/
+my_decks/
+requests/
+studio_settings.json
+
+# language model
+llm/
+__pycache__/
+*.pyc
+
+# backups of FreeCAD and settings of one computer
+*.FCBak
+RDSTUDIO_ROOT.txt
+devpaths.local.json

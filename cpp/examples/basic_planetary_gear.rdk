@@ -1,0 +1,92 @@
+! basic_planetary_gear.rdk - torsional vibration of a planetary gear stage with four planets.
+! The ring is fixed, the sun and the carrier turn freely. Every planet is a body on a joint of the carrier.
+! The stage is free to turn as it does in operation, with the planets rolling along the ring. This motion strains no
+! mesh, so that its frequency is zero, and the list of the modes leaves it out with a note.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Planetary gear stage: torsional natural frequencies"}
+    @TITLE_KO {"유성기어 한 단: 비틀림 고유진동수"}
+    @DESCRIPTION {"The sun, four planets and the carrier turn; the ring is fixed. The analysis gives the"
+                  "torsional natural frequencies of the stage and their mode shapes with the stiffnesses of the"
+                  "meshes."}
+    @DESCRIPTION_KO {"태양기어, 유성기어 네 개, 캐리어가 돌고 링기어는 고정되어 있다. 맞물림 강성을 넣어 비틀림 고유진동수와 모드 형상을 구한다."}
+    @RUN_TIME {1}
+    @INPUT {Z_S} { @LABEL {"Teeth of the sun"} @LABEL_KO {"태양기어 잇수"} }
+    @INPUT {Z_P} { @LABEL {"Teeth of a planet"} @LABEL_KO {"유성기어 잇수"} }
+    @INPUT {Z_R} { @LABEL {"Teeth of the ring"} @LABEL_KO {"링기어 잇수"} }
+    @INPUT {MODULE} { @LABEL {"Module"} @LABEL_KO {"모듈"} @UNIT {"mm"} }
+    @INPUT {ALPHA} { @LABEL {"Pressure angle"} @LABEL_KO {"압력각"} @UNIT {"°"} }
+    @INPUT {K_SP} { @LABEL {"Mesh stiffness, sun and planet"} @LABEL_KO {"태양-유성 맞물림 강성"} @UNIT {"N/m"} }
+    @INPUT {K_PR} { @LABEL {"Mesh stiffness, planet and ring"} @LABEL_KO {"유성-링 맞물림 강성"} @UNIT {"N/m"} }
+    @INPUT {J_SUN} { @LABEL {"Inertia of the sun with its shaft"} @LABEL_KO {"태양기어 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {J_PLA} { @LABEL {"Inertia of one planet about its own axis"} @LABEL_KO {"유성기어 하나의 관성모멘트"} @UNIT {"kg m²"} }
+    @INPUT {M_PLA} { @LABEL {"Mass of one planet"} @LABEL_KO {"유성기어 하나의 질량"} @UNIT {"kg"} }
+    @INPUT {J_CAR} { @LABEL {"Inertia of the carrier without the planets"}
+        @LABEL_KO {"캐리어 관성모멘트(유성기어 제외)"} @UNIT {"kg m²"} }
+    @INPUT {F_MAX} { @LABEL {"Largest frequency"} @LABEL_KO {"계산할 최고 진동수"} @UNIT {"Hz"} }
+}
+@PARAMETERS {
+    @Z_S     {30}       ! [-] USER: Teeth of the sun
+    @Z_P     {21}       ! [-] USER: Teeth of a planet
+    @Z_R     {72}       ! [-] USER: Teeth of the ring
+    @MODULE  {2.5}      ! [mm] USER: Module
+    @ALPHA   {20}       ! [deg] USER: Pressure angle
+    @K_SP    {3e8}      ! [N/m] USER: Mesh stiffness, sun and planet
+    @K_PR    {4e8}      ! [N/m] USER: Mesh stiffness, planet and ring
+    @J_SUN   {1.2e-3}   ! [kg m2] USER: Inertia of the sun with its shaft
+    @J_PLA   {1.5e-4}   ! [kg m2] USER: Inertia of one planet about its own axis
+    @M_PLA   {0.35}     ! [kg] USER: Mass of one planet
+    @J_CAR   {0.03}     ! [kg m2] USER: Inertia of the carrier without the planets
+    @F_MAX   {20000}    ! [Hz] SETTING: Largest frequency
+    @A_C     {MODULE * (Z_S + Z_P) / 2000}               ! center distance [m]
+    @RB_S    {MODULE * Z_S / 2000 * cos(ALPHA * DEG)}    ! base radii [m]
+    @RB_P    {MODULE * Z_P / 2000 * cos(ALPHA * DEG)}
+    @RB_R    {MODULE * Z_R / 2000 * cos(ALPHA * DEG)}
+}
+@NODE_DEFINITION {                                        ! all axes along x; the planets at equal angles
+    @NODE_NAME {SUN}     { @POSITION {0, 0, 0} }
+    @NODE_NAME {CARRIER} { @POSITION {0, 0, 0} }
+    @NODE_NAME {RING}    { @POSITION {0, 0, 0} @FIXED {YES} }  ! for the torque of the ring on the casing: a joint
+        ! of the type CLAMP with the nodes {GROUND, RING} in place of @FIXED, and a sensor REACTION of this joint
+    @NODE_NAME {P1} { @POSITION {0, A_C, 0} }
+    @NODE_NAME {P2} { @POSITION {0, 0, A_C} }             ! planet i: A_C * cos(2 * PI * (i - 1) / N), A_C * sin(...)
+    @NODE_NAME {P3} { @POSITION {0, -A_C, 0} }
+    @NODE_NAME {P4} { @POSITION {0, 0, -A_C} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {SUN}     { @NODE_NAME {SUN} @MASS {1} @INERTIA {J_SUN, J_SUN, J_SUN} }
+    @RIGID_BODY_NAME {CARRIER} { @NODE_NAME {CARRIER} @MASS {1} @INERTIA {J_CAR, J_CAR, J_CAR} }
+    @RIGID_BODY_NAME {P1} { @NODE_NAME {P1} @MASS {M_PLA} @INERTIA {J_PLA, J_PLA, J_PLA} }
+    @RIGID_BODY_NAME {P2} { @NODE_NAME {P2} @MASS {M_PLA} @INERTIA {J_PLA, J_PLA, J_PLA} }
+    @RIGID_BODY_NAME {P3} { @NODE_NAME {P3} @MASS {M_PLA} @INERTIA {J_PLA, J_PLA, J_PLA} }
+    @RIGID_BODY_NAME {P4} { @NODE_NAME {P4} @MASS {M_PLA} @INERTIA {J_PLA, J_PLA, J_PLA} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {B_SUN}     { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, SUN} @AXIS {1, 0, 0} }
+    @JOINT_NAME {B_CARRIER} { @JOINT_TYPE {REVOLUTE} @NODES {GROUND, CARRIER} @AXIS {1, 0, 0} }
+    @JOINT_NAME {PIN_1} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P1} @AXIS {1, 0, 0} }  ! the carrier holds the planets
+    @JOINT_NAME {PIN_2} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P2} @AXIS {1, 0, 0} }
+    @JOINT_NAME {PIN_3} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P3} @AXIS {1, 0, 0} }
+    @JOINT_NAME {PIN_4} { @JOINT_TYPE {REVOLUTE} @NODES {CARRIER, P4} @AXIS {1, 0, 0} }
+}
+@GEAR_DEFINITION {  ! two meshes for every planet; the ring is gear 2 of an internal mesh
+    @GEAR_NAME {S1} { @NODES {SUN, P1} @BASE_RADII {RB_S, RB_P} @MESH_STIFFNESS {K_SP} }
+    @GEAR_NAME {S2} { @NODES {SUN, P2} @BASE_RADII {RB_S, RB_P} @MESH_STIFFNESS {K_SP} }
+    @GEAR_NAME {S3} { @NODES {SUN, P3} @BASE_RADII {RB_S, RB_P} @MESH_STIFFNESS {K_SP} }
+    @GEAR_NAME {S4} { @NODES {SUN, P4} @BASE_RADII {RB_S, RB_P} @MESH_STIFFNESS {K_SP} }
+    @GEAR_NAME {R1} { @NODES {P1, RING} @BASE_RADII {RB_P, RB_R} @INTERNAL {YES} @FLANK {-1} @MESH_STIFFNESS {K_PR} }
+    @GEAR_NAME {R2} { @NODES {P2, RING} @BASE_RADII {RB_P, RB_R} @INTERNAL {YES} @FLANK {-1} @MESH_STIFFNESS {K_PR} }
+    @GEAR_NAME {R3} { @NODES {P3, RING} @BASE_RADII {RB_P, RB_R} @INTERNAL {YES} @FLANK {-1} @MESH_STIFFNESS {K_PR} }
+    @GEAR_NAME {R4} { @NODES {P4, RING} @BASE_RADII {RB_P, RB_R} @INTERNAL {YES} @FLANK {-1} @MESH_STIFFNESS {K_PR} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {MODES} { @ANALYSIS_TYPE {MODES}
+        @FREQUENCY_RANGE {0, 2 * PI * F_MAX} @MODE_SHAPES {6} }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {FIRST} {
+        @FILE_NAME {MODES_eigenvalues} @COLUMN {frequency_hz} @ROW {1} @UNIT {"Hz"}
+        @LABEL {"Lowest torsional frequency"} @LABEL_KO {"가장 낮은 비틀림 고유진동수"}
+    }
+}

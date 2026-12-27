@@ -1,0 +1,51 @@
+! basic_engine_performance.rdk - steady performance of an engine at given fuel flows, altitudes and Mach numbers.
+! The analysis takes an engine file of the package; the deck needs no other blocks.
+! In the comments of the parameters, USER marks a value of the machine, ASSUMED a usual value and SETTING a setting
+! of the computation. Units of the blocks are m, kg, s, N, Pa and rad. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Engine performance: thrust against fuel flow and altitude"}
+    @TITLE_KO {"엔진 성능: 연료 유량과 고도에 따른 추력"}
+    @DESCRIPTION {"The gas path of the P400-class micro turbojet at three fuel flows, two altitudes and a flight"
+                  "Mach number: thrust, speed, air flow and temperatures. Other engine files give the T700 and"
+                  "TPE331 classes."}
+    @DESCRIPTION_KO {"P400급 마이크로 터보제트의 추력, 회전수, 공기 유량, 온도를 연료 유량 세 가지, 고도 두 가지와 비행 마하수에서 구한다. 엔진 파일을 바꾸면 T700급과"
+                     "TPE331급도 계산한다."}
+    @RUN_TIME {1}
+    @INPUT {FUEL_1} { @LABEL {"Highest fuel flow"} @LABEL_KO {"가장 큰 연료 유량"} @UNIT {"kg/h"} }
+    @INPUT {FUEL_2} { @LABEL {"Middle fuel flow"} @LABEL_KO {"중간 연료 유량"} @UNIT {"kg/h"} }
+    @INPUT {FUEL_3} { @LABEL {"Lowest fuel flow"} @LABEL_KO {"가장 작은 연료 유량"} @UNIT {"kg/h"} }
+    @INPUT {ALT_1} { @LABEL {"First altitude"} @LABEL_KO {"첫째 고도"} @UNIT {"m"} }
+    @INPUT {ALT_2} { @LABEL {"Second altitude"} @LABEL_KO {"둘째 고도"} @UNIT {"m"} }
+    @INPUT {MACH} { @LABEL {"Flight Mach number"} @LABEL_KO {"비행 마하수"} }
+}
+@PARAMETERS {
+    @FUEL_1 {50}       ! [kg/h] USER: Highest fuel flow
+    @FUEL_2 {40}       ! [kg/h] USER: Middle fuel flow
+    @FUEL_3 {30}       ! [kg/h] USER: Lowest fuel flow
+    @ALT_1  {0}        ! [m] USER: First altitude
+    @ALT_2  {3000}     ! [m] USER: Second altitude
+    @MACH   {0.3}      ! [-] USER: Flight Mach number
+}
+! Engine files, their spools and useful fuel flows at sea level:
+! p400_inferred.gpe  P400 turbojet: one spool, FREE at a given fuel flow; result net_thrust; 15 to 60 kg/h
+! t700_ballin.gpe    T700 turboshaft: spool 1 gas generator, spool 2 power turbine (20900 rpm);
+!                    @SPOOL_SPEEDS {FREE, 20900 * RPM}; results power_2, torque_2, speed_1; 80 to 350 kg/h
+! tpe331qp5.gpe      TPE331 turboprop: one spool at a constant speed of 41730 rpm (propeller 1591 rpm);
+!                    @SPOOL_SPEEDS {41730 * RPM}; results power_1, torque_1; 100 to 250 kg/h
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {POINTS} {
+        @ANALYSIS_TYPE {ENGINE_PERFORMANCE} @ENGINE_FILE {p400_inferred.gpe}
+        @SPOOL_SPEEDS {FREE}                               ! one entry for each spool: FREE or a speed in rad/s
+        @FUEL_FLOWS {FUEL_1 / 3600, FUEL_2 / 3600, FUEL_3 / 3600}     ! kg/s, from the highest to the lowest
+        @ALTITUDES {ALT_1, ALT_2} @MACH_NUMBERS {MACH}     ! every altitude with every Mach number
+    }
+}
+! The fuel flow for a given power, speed or temperature: @LIMIT {POWER, 2, 500e3}, @LIMIT {SPEED, 1, 40000 * RPM} or
+! @LIMIT {TEMPERATURE, BRN, 1300} in place of @FUEL_FLOWS. POINTS.csv has one row for each state, with speeds in rad/s
+! and fuel flows in kg/s: a result needs @SCALE {1 / RPM} @UNIT {"rpm"} or @SCALE {3600} @UNIT {"kg/h"}.
+@RESULT_DEFINITION {
+    @RESULT_NAME {THRUST} {
+        @FILE_NAME {POINTS} @COLUMN {net_thrust} @VALUE {MAXIMUM} @UNIT {"N"}
+        @LABEL {"Largest thrust of the states"} @LABEL_KO {"계산한 상태의 최대 추력"}
+    }
+}

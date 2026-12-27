@@ -1,0 +1,54 @@
+! compare_t700_power_turbine.rdk - critical speeds of the power turbine of the T700 against published values.
+!
+! The rotor turns on four springs to the ground, without the casing of the engine and without dampers, as in NASA
+! CR-159586. The wall of the shaft and the attachment stiffness of the two turbine stages are fitted to the first two
+! critical speeds of the report. The third one is a result: it is 20 percent low, at a speed above the design speed of
+! 20,900 rpm.
+!
+! run: rotordyn compare_t700_power_turbine.rdk
+
+@INFORMATION {
+    @TITLE {"T700 power turbine: critical speeds, comparison with NASA CR-159586"}
+    @TITLE_KO {"T700 동력 터빈: 위험속도, NASA CR-159586과 비교"}
+    @DESCRIPTION {"Critical speeds of the power-turbine rotor on four springs, against the NASA report."
+                  " The first two are used to fit the model, the third tests it."}
+    @DESCRIPTION_KO {"네 스프링으로 지지한 동력 터빈 회전체의 위험속도를 NASA 보고서와 비교합니다. 앞의 두 값은 모델 보정에 썼고 세 번째 값이 검증입니다."}
+    @RUN_TIME {1}
+    @INPUT {K_NO1} { @LABEL {"Stiffness of the bearing support No. 1"} @LABEL_KO {"1번 베어링 지지 강성"} @UNIT {"N/m"} }
+    @INPUT {K_NO2} { @LABEL {"Stiffness of the bearing support No. 2"} @LABEL_KO {"2번 베어링 지지 강성"} @UNIT {"N/m"} }
+    @INPUT {K_NO5} { @LABEL {"Stiffness of the bearing support No. 5"} @LABEL_KO {"5번 베어링 지지 강성"} @UNIT {"N/m"} }
+    @INPUT {K_NO6} { @LABEL {"Stiffness of the bearing support No. 6"} @LABEL_KO {"6번 베어링 지지 강성"} @UNIT {"N/m"} }
+    @INPUT {RPM_MAX} { @LABEL {"Highest speed"} @LABEL_KO {"최고 회전수"} @UNIT {"rpm"} }
+}
+@PARAMETERS { @RPM_MAX {40000} @PT_RATIO {1} }       ! highest speed [rpm]; the reference speed is that of the rotor
+@INCLUDE {models/t700_power_turbine.rdk}
+@LINK_DEFINITION {
+    @LINK_NAME {NO1} { @POINT_A {PT, 0.03302} @POINT_B {GROUND} @STIFFNESS {K_NO1} }
+    @LINK_NAME {NO2} { @POINT_A {PT, 0.10668} @POINT_B {GROUND} @STIFFNESS {K_NO2} }
+    @LINK_NAME {NO5} { @POINT_A {PT, 0.85598} @POINT_B {GROUND} @STIFFNESS {K_NO5} }
+    @LINK_NAME {NO6} { @POINT_A {PT, 0.93218} @POINT_B {GROUND} @STIFFNESS {K_NO6} }
+}
+@ANALYSIS_DEFINITION {
+    ! forward whirl modes against the speed, and their crossings with the speed of the rotor
+    @ANALYSIS_NAME {CAMPBELL} {
+        @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0, RPM_MAX * RPM, 41}
+        @NUMBER_OF_MODES {12} @MAXIMUM_FREQUENCY {2 * PI * 1200} @ORDERS {1}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {N1} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {1} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {8500}
+        @LABEL {"First critical speed (used for the fit)"} @LABEL_KO {"1차 위험속도(모델 보정에 사용)"}
+        @SOURCE {"NASA CR-159586"} @SOURCE_KO {"NASA CR-159586"}
+    }
+    @RESULT_NAME {N2} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {2} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {13740}
+        @LABEL {"Second critical speed (used for the fit)"} @LABEL_KO {"2차 위험속도(모델 보정에 사용)"}
+        @SOURCE {"NASA CR-159586"} @SOURCE_KO {"NASA CR-159586"}
+    }
+    @RESULT_NAME {N3} {
+        @FILE_NAME {CAMPBELL_crossings} @COLUMN {speed} @ROW {3} @SCALE {1 / RPM} @UNIT {"rpm"} @REFERENCE {35700}
+        @LABEL {"Third critical speed"} @LABEL_KO {"3차 위험속도"}
+        @SOURCE {"NASA CR-159586"} @SOURCE_KO {"NASA CR-159586"}
+    }
+}

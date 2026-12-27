@@ -1,0 +1,63 @@
+! Speed governors on a node turning with an imposed speed history (steps, saturating ramps, a sine): G1 pitch PI law
+! with limits at the output, G2 fuel PID law with filter, command limits, rate limit and anti-windup, G3 = G2
+! without anti-windup. Model of part E of tests/t_mb_engine.cpp.
+@PARAMETERS {
+    @TO_RPM {30 / PI}
+    @OM0    {1591 / TO_RPM}                   ! reference speed [rad/s]
+    @DT     {1e-3}
+}
+@TIME_FUNCTION_DEFINITION {
+    @TIME_FUNCTION_NAME {HUB_ANGLE} {         ! integral of the speed history
+        @EXPRESSION {OM0 * t + 3 * rampint(t, 0.1, 0.02) - 60 * rampint(t, 0.6, 0.1) + 60 * rampint(t, 1.5, 0.1)
+                     + if(t > 2, (1 - cos(2 * PI * 2 * (t - 2))) / (2 * PI), 0)}
+    }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {HUB} { @POSITION {0, 0, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {HUB} { @NODE_NAME {HUB} @MASS {1} @INERTIA {1, 0.5, 0.5} }
+}
+@JOINT_DEFINITION {
+    @JOINT_NAME {DRIVE} {
+        @JOINT_TYPE {REVOLUTE} @NODES {GROUND, HUB} @AXIS {1, 0, 0} @PRESCRIBED_ROTATION {HUB_ANGLE}
+    }
+}
+@GOVERNOR_DEFINITION {
+    @GOVERNOR_NAME {G1} {
+        @SPEED_NODE {HUB} @SENSE {DIRECT}
+        @PROPORTIONAL_GAIN {0.012} @INTEGRAL_GAIN {0.05} @OFFSET {38.52 * DEG} @ACTUATOR_TIME_CONSTANT {0.05}
+        @LIMITS {18.52 * DEG, 58.52 * DEG} @LIMITS_ON {OUTPUT}
+        @INITIAL_OUTPUT {38.52 * DEG}
+        @REFERENCE_SPEED {OM0}
+    }
+    @GOVERNOR_NAME {G2} {
+        @SPEED_NODE {HUB} @SENSE {REVERSE}
+        @PROPORTIONAL_GAIN {4.0e-4} @INTEGRAL_GAIN {2.0e-3} @DERIVATIVE_GAIN {2.0e-5} @DERIVATIVE_FILTER_TIME {0.02}
+        @OFFSET {0.0345} @ACTUATOR_TIME_CONSTANT {0.1}
+        @LIMITS {0.004, 0.045} @LIMITS_ON {COMMAND} @RATE_LIMIT {0.02} @ANTI_WINDUP {YES}
+        @INITIAL_OUTPUT {0.0345}
+        @REFERENCE_SPEED {OM0}
+    }
+    @GOVERNOR_NAME {G3} {
+        @SPEED_NODE {HUB} @SENSE {REVERSE}
+        @PROPORTIONAL_GAIN {4.0e-4} @INTEGRAL_GAIN {2.0e-3} @DERIVATIVE_GAIN {2.0e-5} @DERIVATIVE_FILTER_TIME {0.02}
+        @OFFSET {0.0345} @ACTUATOR_TIME_CONSTANT {0.1}
+        @LIMITS {0.004, 0.045} @LIMITS_ON {COMMAND} @RATE_LIMIT {0.02} @ANTI_WINDUP {NO}
+        @INITIAL_OUTPUT {0.0345}
+        @REFERENCE_SPEED {OM0}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {REFERENCE_SPEED} { @OBJECTS {HUB} @ANGULAR_VELOCITY {OM0, 0, 0} }
+}
+@SENSOR_DEFINITION {
+    @SENSOR_NAME {G1} { @SENSOR_TYPE {GOVERNOR} @OBJECT_NAME {G1} }
+    @SENSOR_NAME {G2} { @SENSOR_TYPE {GOVERNOR} @OBJECT_NAME {G2} }
+    @SENSOR_NAME {G3} { @SENSOR_TYPE {GOVERNOR} @OBJECT_NAME {G3} }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {SPEED_HISTORY} {
+        @ANALYSIS_TYPE {TIME} @TIME_STEP {DT} @FINAL_TIME {3} @SPECTRAL_RADIUS {0.6}
+    }
+}

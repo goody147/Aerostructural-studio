@@ -1,0 +1,109 @@
+! p400_beams.rdk - beam model of a JetCat P400-PRO-class micro turbojet in space.
+!
+! The rotor turns on two ball bearings in a shaft tunnel. The diffuser plate and the nozzle guide vanes join the tunnel
+! to the sheet casing, and a clamp band holds the casing. The engine axis is x. The inside of the engine is not
+! published: its dimensions, masses and stiffnesses are inferred from the outline (README of examples/p400).
+
+@MATERIAL_DEFINITION {
+    @MATERIAL_NAME {STEEL}     { @YOUNG_MODULUS {2.10e11} @POISSON_RATIO {0.30} @DENSITY {7850} }
+    @MATERIAL_NAME {STAINLESS} { @YOUNG_MODULUS {1.93e11} @POISSON_RATIO {0.30} @DENSITY {7900} }
+    @MATERIAL_NAME {ALUMINUM}  { @YOUNG_MODULUS {7.0e10}  @POISSON_RATIO {0.33} @DENSITY {2800} }
+    @MATERIAL_NAME {CONNECTOR} { @YOUNG_MODULUS {1.93e11} @POISSON_RATIO {0.30} @DENSITY {1} }   ! rings at the steps
+}
+@SECTION_DEFINITION {
+    ! rotor shaft at the bearings and between them
+    @SECTION_NAME {SHAFT}  { @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {0.0118} }
+    @SECTION_NAME {BULGE}  { @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {0.0192} }
+    ! shaft tunnel, casing sheets and the rings that join sheets of different diameter
+    @SECTION_NAME {TUNNEL} { @MATERIAL_NAME {STEEL} @OUTER_DIAMETER {0.034} @INNER_DIAMETER {0.030}
+                             @SHEAR_COEFFICIENT {0.9} }
+    @SECTION_NAME {INLET}  { @MATERIAL_NAME {ALUMINUM} @OUTER_DIAMETER {0.100} @INNER_DIAMETER {0.097}
+                             @SHEAR_COEFFICIENT {0.9} }
+    @SECTION_NAME {CASING} { @MATERIAL_NAME {STAINLESS} @OUTER_DIAMETER {0.148} @INNER_DIAMETER {0.1468}
+                             @SHEAR_COEFFICIENT {0.9} }
+    @SECTION_NAME {NOZZLE} { @MATERIAL_NAME {STAINLESS} @OUTER_DIAMETER {0.092} @INNER_DIAMETER {0.091}
+                             @SHEAR_COEFFICIENT {0.9} }
+    @SECTION_NAME {STEP1}  { @MATERIAL_NAME {CONNECTOR} @OUTER_DIAMETER {0.148} @INNER_DIAMETER {0.097}
+                             @SHEAR_COEFFICIENT {0.9} }
+    @SECTION_NAME {STEP2}  { @MATERIAL_NAME {CONNECTOR} @OUTER_DIAMETER {0.148} @INNER_DIAMETER {0.091}
+                             @SHEAR_COEFFICIENT {0.9} }
+}
+@NODE_DEFINITION {
+    ! rotor: front end, compressor wheel, front bearing, thick part of the shaft, rear bearing, turbine wheel, end
+    @NODE_NAME {R_FRONT}  { @POSITION {0.0752, 0, 0} }
+    @NODE_NAME {R_COMP}   { @POSITION {0.1016, 0, 0} }
+    @NODE_NAME {R_B1}     { @POSITION {0.1477, 0, 0} }
+    @NODE_NAME {R_BULGE0} { @POSITION {0.1608, 0, 0} }
+    @NODE_NAME {R_BULGE1} { @POSITION {0.2431, 0, 0} }
+    @NODE_NAME {R_B2}     { @POSITION {0.2547, 0, 0} }
+    @NODE_NAME {R_TURB}   { @POSITION {0.2744, 0, 0} }
+    @NODE_NAME {R_REAR}   { @POSITION {0.2968, 0, 0} }
+    ! shaft tunnel at the two bearings
+    @NODE_NAME {T_B1}     { @POSITION {0.1477, 0, 0} }
+    @NODE_NAME {T_B2}     { @POSITION {0.2547, 0, 0} }
+    ! casing: starter, step to the full diameter, hood, diffuser, clamp band, combustor, vanes, flange, nozzle end
+    @NODE_NAME {C_FRONT}  { @POSITION {0.0300, 0, 0} }
+    @NODE_NAME {C_STEP1A} { @POSITION {0.06975, 0, 0} }
+    @NODE_NAME {C_STEP1B} { @POSITION {0.07025, 0, 0} }
+    @NODE_NAME {C_HOOD}   { @POSITION {0.0800, 0, 0} }
+    @NODE_NAME {C_DIFF}   { @POSITION {0.1400, 0, 0} }
+    @NODE_NAME {C_BAND}   { @POSITION {0.1460, 0, 0} }
+    @NODE_NAME {C_LDIF}   { @POSITION {0.1477, 0, 0} }
+    @NODE_NAME {C_COMB}   { @POSITION {0.2200, 0, 0} }
+    @NODE_NAME {C_LNGV}   { @POSITION {0.2547, 0, 0} }
+    @NODE_NAME {C_STEP2A} { @POSITION {0.29675, 0, 0} }
+    @NODE_NAME {C_FLANGE} { @POSITION {0.2970, 0, 0} }
+    @NODE_NAME {C_STEP2B} { @POSITION {0.29725, 0, 0} }
+    @NODE_NAME {C_END}    { @POSITION {0.3890, 0, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {ROT1}  { @NODES {R_FRONT, R_COMP}     @NUMBER_OF_ELEMENTS {10} @SECTION_NAME {SHAFT} }
+    @BEAM_NAME {ROT2}  { @NODES {R_COMP, R_B1}        @NUMBER_OF_ELEMENTS {18} @SECTION_NAME {SHAFT} }
+    @BEAM_NAME {ROT3}  { @NODES {R_B1, R_BULGE0}      @NUMBER_OF_ELEMENTS {6}  @SECTION_NAME {SHAFT} }
+    @BEAM_NAME {ROT4}  { @NODES {R_BULGE0, R_BULGE1}  @NUMBER_OF_ELEMENTS {32} @SECTION_NAME {BULGE} }
+    @BEAM_NAME {ROT5}  { @NODES {R_BULGE1, R_B2}      @NUMBER_OF_ELEMENTS {4}  @SECTION_NAME {SHAFT} }
+    @BEAM_NAME {ROT6}  { @NODES {R_B2, R_TURB}        @NUMBER_OF_ELEMENTS {8}  @SECTION_NAME {SHAFT} }
+    @BEAM_NAME {ROT7}  { @NODES {R_TURB, R_REAR}      @NUMBER_OF_ELEMENTS {8}  @SECTION_NAME {SHAFT} }
+    @BEAM_NAME {TUN1}  { @NODES {T_B1, T_B2}          @NUMBER_OF_ELEMENTS {42} @SECTION_NAME {TUNNEL} }
+    @BEAM_NAME {CAS1}  { @NODES {C_FRONT, C_STEP1A}   @NUMBER_OF_ELEMENTS {8}  @SECTION_NAME {INLET} }
+    @BEAM_NAME {CAS2}  { @NODES {C_STEP1A, C_STEP1B}  @NUMBER_OF_ELEMENTS {2}  @SECTION_NAME {STEP1} }
+    @BEAM_NAME {CAS3}  { @NODES {C_STEP1B, C_HOOD}    @NUMBER_OF_ELEMENTS {2}  @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS4}  { @NODES {C_HOOD, C_DIFF}      @NUMBER_OF_ELEMENTS {12} @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS5}  { @NODES {C_DIFF, C_BAND}      @NUMBER_OF_ELEMENTS {2}  @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS6}  { @NODES {C_BAND, C_LDIF}      @NUMBER_OF_ELEMENTS {2}  @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS7}  { @NODES {C_LDIF, C_COMB}      @NUMBER_OF_ELEMENTS {14} @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS8}  { @NODES {C_COMB, C_LNGV}      @NUMBER_OF_ELEMENTS {6}  @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS9}  { @NODES {C_LNGV, C_STEP2A}    @NUMBER_OF_ELEMENTS {8}  @SECTION_NAME {CASING} }
+    @BEAM_NAME {CAS10} { @NODES {C_STEP2A, C_FLANGE}  @NUMBER_OF_ELEMENTS {2}  @SECTION_NAME {STEP2} }
+    @BEAM_NAME {CAS11} { @NODES {C_FLANGE, C_STEP2B}  @NUMBER_OF_ELEMENTS {2}  @SECTION_NAME {STEP2} }
+    @BEAM_NAME {CAS12} { @NODES {C_STEP2B, C_END}     @NUMBER_OF_ELEMENTS {18} @SECTION_NAME {NOZZLE} }
+}
+@RIGID_BODY_DEFINITION {
+    ! wheels: mass [kg], inertias about x, y, z [kg m^2]
+    @RIGID_BODY_NAME {COMP}    { @NODE_NAME {R_COMP}   @MASS {0.23} @INERTIA {1.9e-4, 1.2e-4, 1.2e-4} }
+    @RIGID_BODY_NAME {TURB}    { @NODE_NAME {R_TURB}   @MASS {0.30} @INERTIA {1.9e-4, 1.0e-4, 1.0e-4} }
+    ! parts of the casing, rings of 50 mm radius
+    @RIGID_BODY_NAME {NGV}     { @NODE_NAME {T_B2}     @MASS {0.20} @INERTIA {1.6e-4, 8.0e-5, 8.0e-5} }
+    @RIGID_BODY_NAME {STARTER} { @NODE_NAME {C_FRONT}  @MASS {0.55} @INERTIA {6.875e-4, 3.4375e-4, 3.4375e-4} }
+    @RIGID_BODY_NAME {HOOD}    { @NODE_NAME {C_HOOD}   @MASS {0.44} @INERTIA {5.5e-4, 2.75e-4, 2.75e-4} }
+    @RIGID_BODY_NAME {DIFF}    { @NODE_NAME {C_DIFF}   @MASS {0.45} @INERTIA {5.625e-4, 2.8125e-4, 2.8125e-4} }
+    @RIGID_BODY_NAME {BAND}    { @NODE_NAME {C_BAND}   @MASS {0.10} @INERTIA {1.25e-4, 6.25e-5, 6.25e-5} }
+    @RIGID_BODY_NAME {COMB}    { @NODE_NAME {C_COMB}   @MASS {0.40} @INERTIA {5.0e-4, 2.5e-4, 2.5e-4} }
+    @RIGID_BODY_NAME {FLANGE}  { @NODE_NAME {C_FLANGE} @MASS {0.15} @INERTIA {1.875e-4, 9.375e-5, 9.375e-5} }
+}
+@SPRING_DEFINITION {
+    ! stiffness and damping: axial, two radial, torsion, two tilt, in the axes of the first node
+    ! ball bearings between the tunnel and the rotor
+    @SPRING_NAME {B1}   { @NODES {T_B1, R_B1} @FREE_ROTATION {YES}
+                          @STIFFNESS {7.5e6, 7.5e6, 7.5e6, 0, 0, 0} @DAMPING {0, 50, 50, 0, 0, 0} }
+    @SPRING_NAME {B2}   { @NODES {T_B2, R_B2} @FREE_ROTATION {YES}
+                          @STIFFNESS {0, 7.5e6, 7.5e6, 0, 0, 0} @DAMPING {0, 50, 50, 0, 0, 0} }
+    ! diffuser plate and guide vanes between the casing and the tunnel
+    @SPRING_NAME {LDIF} { @NODES {C_LDIF, T_B1}
+                          @STIFFNESS {5e7, 5e7, 5e7, 1e4, 2e4, 2e4} @DAMPING {0, 20, 20, 0, 0, 0} }
+    @SPRING_NAME {LNGV} { @NODES {C_LNGV, T_B2}
+                          @STIFFNESS {0, 1e7, 1e7, 0, 2e3, 2e3} @DAMPING {0, 20, 20, 0, 0, 0} }
+    ! clamp band between the ground and the casing
+    @SPRING_NAME {MNT}  { @NODES {GROUND, C_BAND}
+                          @STIFFNESS {2e7, 2e7, 2e7, 1e4, 1e5, 1e5} @DAMPING {0, 50, 50, 0, 0, 0} }
+}

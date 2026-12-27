@@ -1,0 +1,60 @@
+! Shaft (1 m) with an overhung disk, spinning in the inertial frame on two bearings with unequal and cross-coupled
+! stiffness: whirl eigenvalues about the steady spin at three speeds. The rotor is that of rotor_whirl.rdk, which is
+! solved in the frame turning with the shaft and therefore needs isotropic bearings. The shaft is made of two beams
+! that meet at the disk, so that the number of elements can be changed by NE.
+@PARAMETERS {
+    @OMEGA {1000}                             ! shaft speed [rad/s]
+    @NE {4}                                   ! the shaft has 10 NE elements
+    @L  {1}
+    @EI {6.44e4}                              ! bending stiffness [N m^2]
+    @MU {15.4}                                ! mass per length [kg/m]
+    @ID {2.41e-3}                             ! rotary inertia per length [kg m]
+    @KY {1e7}                                 ! bearing stiffness along y and z [N/m]
+    @KZ {2.5e6}
+    @KC {2e6}                                 ! cross-coupled stiffness: k_yz = KC, k_zy = -KC [N/m]
+    @CY {1e3}                                 ! bearing damping along y and z [N s/m]
+    @CZ {2e3}
+    @MUS {0}                                  ! structural damping time of the shaft [s]
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {SHAFT} {
+        @AXIAL_STIFFNESS {4.1e8} @SHEAR_STIFFNESS {1e12, 1e12} @TORSIONAL_STIFFNESS {5e4} @BENDING_STIFFNESS {EI, EI}
+        @MASS_PER_LENGTH {MU} @MASS_MOMENTS_OF_INERTIA {ID, ID} @STRUCTURAL_DAMPING {MUS}
+    }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {A} { @POSITION {0, 0, 0} }
+    @NODE_NAME {D} { @POSITION {0.3 * L, 0, 0} }
+    @NODE_NAME {B} { @POSITION {L, 0, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {SHAFT_1} { @NODES {A, D} @NUMBER_OF_ELEMENTS {3 * NE} @SECTION_NAME {SHAFT} @ORIENTATION {0, 1, 0} }
+    @BEAM_NAME {SHAFT_2} { @NODES {D, B} @NUMBER_OF_ELEMENTS {7 * NE} @SECTION_NAME {SHAFT} @ORIENTATION {0, 1, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {DISK} { @NODE_NAME {D} @MASS {20} @INERTIA {0.4, 0.2, 0.2} }
+}
+@SPRING_DEFINITION {   ! the first bearing holds the shaft axially; the shaft turns freely in both
+    @SPRING_NAME {BEARING_A} {
+        @NODES {GROUND, A} @FREE_ROTATION {YES} @DAMPING {0, CY, CZ, 0, 0, 0}
+        @STIFFNESS {1e9, 0, 0, 0, 0, 0,   0, KY, KC, 0, 0, 0,   0, -KC, KZ, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0,     0, 0, 0, 0, 0, 0,     0, 0, 0, 0, 0, 0}
+    }
+    @SPRING_NAME {BEARING_B} {
+        @NODES {GROUND, B} @FREE_ROTATION {YES} @DAMPING {0, CY, CZ, 0, 0, 0}
+        @STIFFNESS {0, 0, 0, 0, 0, 0,     0, KY, KC, 0, 0, 0,   0, -KC, KZ, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0,     0, 0, 0, 0, 0, 0,     0, 0, 0, 0, 0, 0}
+    }
+}
+@INITIAL_MOTION_DEFINITION {
+    @INITIAL_MOTION_NAME {SPIN} { @OBJECTS {SHAFT_1, SHAFT_2, DISK} @ANGULAR_VELOCITY {OMEGA, 0, 0} }
+}
+@ANALYSIS_DEFINITION {   ! the free rotation of the shaft has eigenvalues at zero, so the shift is not zero
+    @ANALYSIS_NAME {WHIRL} {
+        @ANALYSIS_TYPE {MODES} @EIGEN_SOLVER {SPARSE} @NUMBER_OF_MODES {40} @SHIFT {0, 50} @MODE_SHAPES {4}
+        @STEADY_SPIN {YES}
+    }
+}
+@PARAMETER_STUDY {
+    @PARAMETER {OMEGA} @VALUES {300, 1000, 3000}
+}

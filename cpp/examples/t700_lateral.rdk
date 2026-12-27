@@ -1,0 +1,79 @@
+! t700_lateral.rdk - lateral vibration of a T700-class turboshaft engine on its mounts: whirl modes, critical speeds
+! and response to unbalance of the two rotors.
+
+@INFORMATION {
+    @TITLE {"T700 turboshaft: critical speeds and unbalance response"}
+    @TITLE_KO {"T700 터보샤프트: 위험속도와 불평형 응답"}
+    @DESCRIPTION {"Gas generator and power turbine on six bearings, four of them with squeeze-film dampers, in a"
+                  "casing on its mounts. The analyses give the Campbell diagram, the response to the permitted"
+                  "unbalances and the critical speeds."}
+    @DESCRIPTION_KO {"베어링 여섯 개(네 개는 스퀴즈 필름 댐퍼)로 지지된 가스 발생기와 동력 터빈, 마운트에 걸린 케이싱으로 된 모델이다."
+                     "캠벨 선도, 허용 불평형에 대한 응답, 위험속도를 구한다."}
+    @RUN_TIME {8} @THREADS {4}
+    @INPUT {RPM_MAX} { @LABEL {"Highest speed of the gas generator"} @LABEL_KO {"가스 발생기 최고 회전수"} @UNIT {"rpm"} }
+    @INPUT {G_GRADE} { @LABEL {"Balance quality grade G"} @LABEL_KO {"밸런싱 등급 G"} @UNIT {"mm/s"} }
+    @INPUT {MU}      { @LABEL {"Oil viscosity in the dampers"} @LABEL_KO {"댐퍼 오일 점도"} @UNIT {"Pa s"} }
+    @INPUT {K_MOUNT} { @LABEL {"Stiffness of one mount link"} @LABEL_KO {"마운트 링크 하나의 강성"} @UNIT {"N/m"} }
+}
+@PARAMETERS {
+    @RPM_MAX {33500}          ! [rpm]
+}
+@INCLUDE {models/t700_shafts.rdk}
+
+@ANALYSIS_DEFINITION {
+    ! whirl modes up to 900 Hz, and the crossings of the forward modes with the 1x lines of the two rotors
+    @ANALYSIS_NAME {CAMPBELL} {
+        @ANALYSIS_TYPE {CAMPBELL} @SPEED_RANGE {0, RPM_MAX * RPM, 31}
+        @NUMBER_OF_MODES {60} @MAXIMUM_FREQUENCY {2 * PI * 900} @ENERGY_SHARES {YES}
+        @ORDERS {1, NP_DESIGN / NG_DESIGN}
+    }
+    ! response to an unbalance at the impeller, at the gas-generator turbine and at the power turbine
+    @ANALYSIS_NAME {GG_IMP} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @REFINE_PEAKS {YES}
+        @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 326} @UNBALANCES {gg_imp}
+    }
+    @ANALYSIS_NAME {GG_TURB} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @REFINE_PEAKS {YES}
+        @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 326} @UNBALANCES {gg_turb}
+    }
+    @ANALYSIS_NAME {PT_STAGE1} {
+        @ANALYSIS_TYPE {UNBALANCE_RESPONSE} @REFINE_PEAKS {YES}
+        @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 326} @UNBALANCES {pt_stage1}
+    }
+    ! critical speeds from the peaks of the three responses
+    @ANALYSIS_NAME {CRITICAL} {
+        @ANALYSIS_TYPE {CRITICAL_SPEEDS} @SPEED_RANGE {1000 * RPM, RPM_MAX * RPM, 651}
+        @CLUSTER_GAP {150 * RPM} @ROUND_TO {10 * RPM}
+    }
+}
+@RESULT_DEFINITION {
+    @RESULT_NAME {TURBINE_ORBIT} {
+        @FILE_NAME {GG_TURB} @COLUMN {S:PROX_GG_TURB.major} @VALUE {MAXIMUM} @SCALE {1e6} @UNIT {"µm"}
+        @LABEL {"Largest vibration of the gas-generator turbine"} @LABEL_KO {"가스 발생기 터빈의 최대 진동 변위"}
+    }
+    @RESULT_NAME {NO4_FORCE} {
+        @FILE_NAME {GG_TURB} @COLUMN {F:NO4.major} @VALUE {MAXIMUM} @UNIT {"N"}
+        @LABEL {"Largest force of the bearing No. 4"} @LABEL_KO {"4번 베어링 최대 힘"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {TURBINE} {
+        @FILE_NAME {GG_TURB} @TITLE {"Vibration of the gas generator at its turbine"}
+        @TITLE_KO {"가스 발생기 터빈의 진동 변위"}
+        @X {speed} @X_SCALE {1 / RPM} @X_LABEL {"Speed [rpm]"} @X_LABEL_KO {"회전수 [rpm]"}
+        @Y_LABEL {"Amplitude [µm]"} @Y_LABEL_KO {"진폭 [µm]"} @Y_SCALE {1e6}
+        @CURVE {S:PROX_GG_TURB.major} { @LABEL {"Unbalance of the turbine"} @LABEL_KO {"터빈 불평형"} }
+        @CURVE {S:PROX_GG_TURB.major} { @LABEL {"Unbalance of the impeller"} @LABEL_KO {"임펠러 불평형"} @FILE_NAME {GG_IMP} }
+    }
+    @GRAPH_NAME {BEARINGS} {
+        @FILE_NAME {GG_TURB} @TITLE {"Bearing forces from the unbalance of the turbine"}
+        @TITLE_KO {"터빈 불평형에 의한 베어링 하중"}
+        @X {speed} @X_SCALE {1 / RPM} @X_LABEL {"Speed [rpm]"} @X_LABEL_KO {"회전수 [rpm]"}
+        @Y_LABEL {"Force [N]"} @Y_LABEL_KO {"하중 [N]"}
+        @CURVE {F:NO2.major} { @LABEL {"No. 2"} @LABEL_KO {"2번"} }
+        @CURVE {F:NO3.major} { @LABEL {"No. 3"} @LABEL_KO {"3번"} }
+        @CURVE {F:NO4.major} { @LABEL {"No. 4"} @LABEL_KO {"4번"} }
+        @CURVE {F:NO5.major} { @LABEL {"No. 5"} @LABEL_KO {"5번"} }
+        @CURVE {F:NO6.major} { @LABEL {"No. 6"} @LABEL_KO {"6번"} }
+    }
+}

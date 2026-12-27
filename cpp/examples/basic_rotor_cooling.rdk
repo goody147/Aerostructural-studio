@@ -1,0 +1,116 @@
+! basic_rotor_cooling.rdk - thermal bow of a hot rotor that cools at rest inside its casing.
+! The air above the rotor is warmer than the air below it: the lower side cools faster, and the rotor bends upward.
+! In the comments of the parameters, USER marks a value of the machine and ASSUMED a usual value. Units of the blocks
+! are m, kg, s, N, Pa and rad, temperatures are in deg C. The manual is cpp/doc/INPUT.md.
+@INFORMATION {
+    @TITLE {"Cooling of a hot rotor at rest: thermal bow"}
+    @TITLE_KO {"멈춘 뜨거운 회전자의 냉각: 열굽힘"}
+    @DESCRIPTION {"A hot rotor stops in a casing. Its lower side cools faster than its upper side, and the rotor bends."
+                  "The program gives the largest bow, its time, and the temperatures of the rotor and of the casing."}
+    @DESCRIPTION_KO {"뜨거운 회전자가 케이싱 안에서 멈춘다. 아래쪽이 위쪽보다 빨리 식어 회전자가 굽는다."
+                     "최대 열굽힘과 그 시각, 회전자와 케이싱의 온도를 구한다."}
+    @RUN_TIME {1}
+    @INPUT {T_ROTOR} { @LABEL {"Temperature of the rotor at the stop"} @LABEL_KO {"정지할 때 회전자 온도"} @UNIT {"°C"} }
+    @INPUT {T_CASING} { @LABEL {"Temperature of the casing at the stop"} @LABEL_KO {"정지할 때 케이싱 온도"} @UNIT {"°C"} }
+    @INPUT {T_ROOM} { @LABEL {"Temperature of the surroundings"} @LABEL_KO {"주위 온도"} @UNIT {"°C"} }
+    @INPUT {H_TOP} { @LABEL {"Heat transfer coefficient at the top"} @LABEL_KO {"맨 위의 열전달계수"} @UNIT {"W/(m² K)"} }
+    @INPUT {H_BOTTOM} {
+        @LABEL {"Heat transfer coefficient at the bottom"} @LABEL_KO {"맨 아래의 열전달계수"} @UNIT {"W/(m² K)"}
+    }
+    @INPUT {HOURS} { @LABEL {"Duration of the cooling"} @LABEL_KO {"냉각 시간"} @UNIT {"h"} }
+}
+@PARAMETERS {
+    @L_END    {200}    ! [mm] USER: Length of each end
+    @D_END    {60}     ! [mm] USER: Diameter of the ends
+    @L_MID    {400}    ! [mm] USER: Length of the middle part
+    @D_MID    {110}    ! [mm] USER: Diameter of the middle part
+    @A_B      {50}     ! [mm] USER: Distance of each bearing from the end of the rotor
+    @T_ROTOR  {280}    ! [deg C] USER: Temperature of the rotor at the stop
+    @T_CASING {160}    ! [deg C] USER: Temperature of the casing at the stop
+    @T_ROOM   {25}     ! [deg C] USER: Temperature of the surroundings
+    @H_TOP    {9}      ! [W/(m2 K)] USER: Heat transfer coefficient at the top
+    @H_BOTTOM {15}     ! [W/(m2 K)] USER: Heat transfer coefficient at the bottom
+    @C_CASING {9000}   ! [J/K] USER: Heat capacity of the casing
+    @G_CASING {4}      ! [W/K] USER: Conductance from the casing to the surroundings
+    @HOURS    {2}      ! [h] USER: Duration of the cooling
+    @CONDUCT  {42}     ! [W/(m K)] ASSUMED: Thermal conductivity; usual for steel
+    @C_P      {480}    ! [J/(kg K)] ASSUMED: Specific heat; usual for steel
+    @EXPAND   {12}     ! [1e-6/K] ASSUMED: Coefficient of thermal expansion; usual for steel
+    @RHO      {7850}   ! [kg/m3] ASSUMED: Density; usual for steel
+    @E        {206}    ! [GPa] ASSUMED: Young's modulus; usual for steel
+    @NU       {0.3}    ! [-] ASSUMED: Poisson's ratio; usual for steel
+    @K_B      {5e7}    ! [N/m] ASSUMED: Bearing stiffness; usual for a rolling bearing
+}
+@MATERIAL_DEFINITION { @MATERIAL_NAME {STEEL} { @YOUNG_MODULUS {E * 1e9} @POISSON_RATIO {NU} @DENSITY {RHO} } }
+@SHAFT_DEFINITION {
+    @SHAFT_NAME {ROTOR} {
+        @SPEED_RATIO {1} @ELEMENT_LENGTH {0.02} @MATERIAL_NAME {STEEL}
+        @SEGMENT { @X {0, L_END / 1000} @OUTER_DIAMETER {D_END / 1000} }
+        @SEGMENT { @X {L_END / 1000, (L_END + L_MID) / 1000} @OUTER_DIAMETER {D_MID / 1000} }
+        @SEGMENT { @X {(L_END + L_MID) / 1000, (2 * L_END + L_MID) / 1000} @OUTER_DIAMETER {D_END / 1000} }
+    }
+}
+@LINK_DEFINITION {                       ! the bow is measured from the line through the two bearings
+    @LINK_NAME {B_1} { @POINT_A {ROTOR, A_B / 1000} @STIFFNESS {K_B} }
+    @LINK_NAME {B_2} { @POINT_A {ROTOR, (2 * L_END + L_MID - A_B) / 1000} @STIFFNESS {K_B} }
+}
+! @CLASS {STEEL}, {TI64} or {IN718} gives tables of a metal in place of the four values
+@THERMAL_MATERIAL_DEFINITION {
+    @THERMAL_MATERIAL_NAME {STEEL} {
+        @CONDUCTIVITY {CONDUCT} @SPECIFIC_HEAT {C_P} @DENSITY {RHO} @EXPANSION {EXPAND * 1e-6}
+    }
+}
+@THERMAL_MODEL_DEFINITION {              ! the sections of the shaft; level 2 also resolves the radius
+    @BODY {ROTOR} @LEVEL {1} @INITIAL_TEMPERATURE {T_ROTOR} @AMBIENT_TEMPERATURE {T_ROOM}
+}                                        ! a disk given by its mass (@DISK_DEFINITION) has no part in the heat transfer
+@THERMAL_NODE_DEFINITION {               ! the casing as one heat capacity; at a constant temperature: @FIXED {YES}
+    @THERMAL_NODE_NAME {CASING} { @CAPACITY {C_CASING} @TEMPERATURE {T_CASING} }
+    @THERMAL_NODE_NAME {ROOM}   { @TEMPERATURE {T_ROOM} @FIXED {YES} }
+}
+@THERMAL_LINK_DEFINITION { @THERMAL_LINK_NAME {LOSS} { @NODES {CASING, ROOM} @CONDUCTANCE {G_CASING} } }
+@FILM_DEFINITION {                       ! mean value and first harmonic from the top: h = h0 + h1 cos(angle)
+    @FILM_NAME {AIR} {
+        @FILM_TYPE {CONSTANT} @SURFACE {OUTER} @SINK_NODE {CASING}
+        @COEFFICIENT {(H_TOP + H_BOTTOM) / 2, (H_TOP - H_BOTTOM) / 2}
+    }
+}
+! Without given coefficients: a film region with the recommended values of the program in place of the film and of the
+! nodes. A closed annulus: @REGION_DEFINITION { @REGION_NAME {GAP} { @SITUATION {SEALED_ANNULUS} @CASING_DIAMETER {0.15}
+! @CASING_TEMPERATURE {T_CASING} } }; {OPEN_GAS_PATH}: an annulus open at an end; {STILL_AIR}: a rotor without a casing.
+! @ANALYSIS_TYPE {THERMAL_STUDY} then gives the range of the bow
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {COOLING} { @ANALYSIS_TYPE {THERMAL_BOW} @END_TIME {HOURS * 3600} @TIME_STEP {10} }
+}
+! COOLING_history.csv: time, mean_temperature, top_bottom_max, bow_peak, node.CASING. The steady state:
+! @ANALYSIS_TYPE {THERMAL_STEADY}. Response of the bowed rotor that starts again after 8 min: @RESTART_TIME {480}
+! @SPEED_RANGE {500 * RPM, 10000 * RPM, 400} @REFINE_PEAKS {YES} in the analysis; COOLING_restart.csv has bow,
+! amplitude_max and speed. Engines: p400_thermal_bow, t700_thermal_bow
+@RESULT_DEFINITION {
+    @RESULT_NAME {BOW} {
+        @FILE_NAME {COOLING_summary} @COLUMN {bow_peak} @SCALE {1e6} @UNIT {"µm"} @LABEL {"Largest bow"}
+        @LABEL_KO {"최대 열굽힘"}
+    }
+    @RESULT_NAME {BOW_TIME} {
+        @FILE_NAME {COOLING_summary} @COLUMN {time} @SCALE {1 / 60} @UNIT {"min"} @LABEL {"Time of the largest bow"}
+        @LABEL_KO {"최대 열굽힘의 시각"}
+    }
+    @RESULT_NAME {T_CASING_END} {
+        @FILE_NAME {COOLING_history} @COLUMN {node.CASING} @VALUE {LAST} @UNIT {"°C"}
+        @LABEL {"Temperature of the casing at the end"} @LABEL_KO {"끝날 때 케이싱 온도"}
+    }
+}
+@GRAPH_DEFINITION {
+    @GRAPH_NAME {BOW} {
+        @FILE_NAME {COOLING_history} @TITLE {"Thermal bow"} @TITLE_KO {"열굽힘"}
+        @X {time} @X_SCALE {1 / 60} @X_LABEL {"Time [min]"} @X_LABEL_KO {"시간 [min]"}
+        @Y_LABEL {"Largest bow [µm]"} @Y_LABEL_KO {"최대 열굽힘 [µm]"}
+        @CURVE {bow_peak} { @SCALE {1e6} }
+    }
+    @GRAPH_NAME {TEMPERATURE} {
+        @FILE_NAME {COOLING_history} @TITLE {"Temperatures"} @TITLE_KO {"온도"}
+        @X {time} @X_SCALE {1 / 60} @X_LABEL {"Time [min]"} @X_LABEL_KO {"시간 [min]"}
+        @Y_LABEL {"Temperature [°C]"} @Y_LABEL_KO {"온도 [°C]"}
+        @CURVE {mean_temperature} { @LABEL {"Rotor, mean"} @LABEL_KO {"회전자 평균"} }
+        @CURVE {node.CASING} { @LABEL {"Casing"} @LABEL_KO {"케이싱"} }
+    }
+}

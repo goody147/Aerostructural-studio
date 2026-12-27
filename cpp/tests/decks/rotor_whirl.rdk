@@ -1,0 +1,51 @@
+! Shaft (1 m, 50 mm) with an overhung disk on isotropic damped bearings, solved in the frame turning with it: steady
+! state, then the 40 whirl eigenvalues nearest to zero (sparse solver), at four speeds. Model of part H of
+! tests/t_mb_rigid.cpp with 40 elements (reference: tests/ref_rotor_whirl.txt, 160-element inertial-frame model).
+@PARAMETERS {
+    @OMEGA {0}                                ! shaft speed [rad/s]
+    @L  {1}
+    @EI {6.44e4}
+    @MU {15.4}                                ! mass per length [kg/m]
+    @ID {2.41e-3}                             ! rotary inertia per length [kg m]
+    @MD {20}                                  ! disk
+    @JP {0.4}
+    @JD {0.2}
+    @KB {1e7}                                 ! bearings [N/m], [N s/m]
+    @CB {1e3}
+}
+@ENVIRONMENT {
+    @FRAME_ANGULAR_VELOCITY {OMEGA, 0, 0}
+}
+@SECTION_DEFINITION {
+    @SECTION_NAME {SHAFT} {
+        @AXIAL_STIFFNESS {4.1e8} @SHEAR_STIFFNESS {1e12, 1e12} @TORSIONAL_STIFFNESS {5e4} @BENDING_STIFFNESS {EI, EI}
+        @MASS_PER_LENGTH {MU} @MASS_MOMENTS_OF_INERTIA {ID, ID}
+    }
+}
+@NODE_DEFINITION {
+    @NODE_NAME {A} { @POSITION {0, 0, 0} }
+    @NODE_NAME {B} { @POSITION {L, 0, 0} }
+}
+@BEAM_DEFINITION {
+    @BEAM_NAME {SHAFT} { @NODES {A, B} @NUMBER_OF_ELEMENTS {40} @SECTION_NAME {SHAFT} @ORIENTATION {0, 1, 0} }
+}
+@RIGID_BODY_DEFINITION {
+    @RIGID_BODY_NAME {DISK} { @NODE_NAME {SHAFT:12} @MASS {MD} @INERTIA {JP, JD, JD} }
+}
+@SPRING_DEFINITION {   ! axial and torsional restraint at the first bearing
+    @SPRING_NAME {BEARING_A} {
+        @NODES {GROUND, A} @STIFFNESS {1e9, KB, KB, 1e5, 0, 0} @DAMPING {0, CB, CB, 0, 0, 0} @STATIONARY {YES}
+    }
+    @SPRING_NAME {BEARING_B} {
+        @NODES {GROUND, B} @STIFFNESS {0, KB, KB, 0, 0, 0} @DAMPING {0, CB, CB, 0, 0, 0} @STATIONARY {YES}
+    }
+}
+@ANALYSIS_DEFINITION {
+    @ANALYSIS_NAME {STEADY} { @ANALYSIS_TYPE {STATIC} }
+    @ANALYSIS_NAME {WHIRL} {
+        @ANALYSIS_TYPE {MODES} @EIGEN_SOLVER {SPARSE} @NUMBER_OF_MODES {40} @MODE_SHAPES {4}
+    }
+}
+@PARAMETER_STUDY {
+    @PARAMETER {OMEGA} @VALUES {0, 300, 1000, 3000}
+}

@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 RotorDyn Studio contributors
+# GUI test of the drive-train commands and of the multibody panel, run with
+#     freecad.exe test_gui_multibody.FCMacro
+# (1) the commands of the toolbar create shafts, a gear pair, an engine, a propeller, a governor and a flight condition;
+#     the dialog of the solver settings runs the test model with the program rotordyn;
+# (2) gear pair: the command "Multibody analysis" opens the panel, and the panel finds the torsional frequency of the
+#     closed form;
+# (3) turboprop: a time run from a trimmed state while the test measures how long the GUI event loop is blocked; the
+#     progress bar moves; Cancel ends the program; the input deck of the panel is accepted by the program; the result is
+#     stored in the document, exported, and read back after saving and reopening;
+# (4) P400 with its engine: modes over the speed beside those of the lateral model; fuel cut on the flexible rotor
+#     against the transient of the gas-path library with a rigid spool;
+# (5) T700 gas path with its fuel governor: step of the reference speed against the stored end value of the example;
+# (6) test model with a squeeze film damper, if it is there: run-up with the curves over the speed;
+# (7) screenshots of the panel, of the views of the dock and of the 3-D view; report gui_multibody_report.json; quits.
+# Environment: see guitest.py.
+import os
+import sys
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+_f = globals().get("__file__") or next((a for a in sys.argv if a.lower().endswith(".fcmacro")), "")
+sys.path.insert(0, os.path.dirname(os.path.abspath(_f)) if _f else os.getcwd())
+import guitest as T  # noqa: E402
+from guitest import check, close, command_panel, dock_of, grab, pump, run_panel, save_as, view_shot  # noqa: E402
+
+T.start("multibody")
+
+
+def commands():
+    """(1)"""
+    from rdgui import commands as C, dtmodel, objects as OB, panels, solver
+    doc = App.newDocument("dt_commands")
+    for c in ("RD_AddShaft", "RD_AddGearPair", "RD_AddPropeller", "RD_AddEngine", "RD_AddGovernor", "RD_AddFlight"):
+        Gui.runCommand(c)
+        pump(0.3)
+    types = sorted({OB.rd_type(o) for o in doc.Objects if OB.rd_type(o)})
+    b = dtmodel.build(doc)
+    d = b["drive"]
+    check("the commands create the objects of a drive train and a model with them",
+          {"ShaftBody", "GearPair", "Engine", "Propeller", "Governor", "FlightCondition"} <= set(types)
+          and len(d.shafts) >= 2 and len(d.pairs) == 1 and len(d.engines) == 1 and len(d.propellers) == 1
+          and len(d.governors) == 1 and not C.LAST_ERROR, types=types, summary=dtmodel.summary_lines(b),
+          error=dict(C.LAST_ERROR))
+    view_shot("mb_01_commands.png", "drive train made with the commands of the toolbar")
+    check("the menu and the toolbar have the command Multibody analysis", "RD_Multibody" in C.MENU_GROUPS[3]
+          and any("RD_Multibody" in names for _, names in C.TOOLBARS)
+          and Gui.Command.get("RD_Multibody") is not None)
+    dlg = panels.SettingsDialog(Gui.getMainWindow())
+    dlg.show()
+    text = dlg.test()
+    grab(dlg, "mb_02_settings.png", "solver settings with the result of the test model")
+    check("solver settings: the program in use and its test model", "test:" in text and "failed" not in text
+          and os.path.normcase(dlg.path()) == os.path.normcase(solver.executable()), text=text)
+    dlg.reject()
+    close(doc)
+
+
+def gear_pair():
+    """(2)"""
+    from rdgui import docks, example_drivetrain as EX
+    doc = EX.build_gear_pair(None, "gear_pair_gui")
+    save_as(doc, "gear_pair_gui.FCStd")
+    view_shot("mb_03_gear_pair.png", "pinion and wheel at their operating center distance")
+    p = command_panel("RD_Multibody", "MultibodyPanel")
+    p.analysis.setCurrentIndex(0)
+    p.rpm0.setValue(0.0)
+    p.rpm1.setValue(2864.8)
+    p.step.setValue(2864.8)
+    p.fmax.setValue(3000.0)
+    pump(0.2)
+    check("the command opens the multibody panel; the fields of the lateral model are off without a rotor",
+          p.g_modes.isVisible() and not p.g_time.isVisible() and not p.cb_cmp.isEnabled() and p.ref_shaft.isEnabled())
+    grab(p.form, "mb_04_panel_modes.png", "panel with the settings of the modes, gear pair")
+    res, gap, _ = run_panel(p, "gear_pair")
+    f0 = EX.gear_pair_frequency()
+    rel = max(abs(r["hz"] / f0 - 1.0) for r in res["rows"])
+    check("gear pair: torsional frequency at two speeds against its closed form", len(res["rows"]) == 2 and rel < 1e-8,
+          hz=[r["hz"] for r in res["rows"]], closed_form_hz=f0, difference=rel)
+    d = dock_of(p)
+    d.select(docks.MB_VIEWS[0])
+    grab(d, "mb_05_gear_pair_modes.png", "dock: modes of the gear pair at both speeds")
+    close(doc)
+
+
+def turboprop():
+    """(3)"""
+    from rdgui import commands as C, docks, mbjobs, objects as OB, panels, results
+    Gui.runCommand("RD_ExampleTurboprop")
+    pump(1.0)
+    doc = App.ActiveDocument
+    path = save_as(doc, "turboprop_gui.FCStd")
+    view_shot("mb_06_turboprop.png", "turboprop example: propeller, hub and engine")
+    p = command_panel("RD_Multibody", "MultibodyPanel")
+    p.analysis.setCurrentIndex(1)
+    p.profile.setCurrentText("as modeled")
+    p.t_final.setValue(0.5)
+    p.step_mode.setCurrentText("deg per step")
+    p.deg_step.setValue(1.0)
+    p.end_win.setValue(0.1)
+    p.threads.setValue(4)
+    p.cb_trim_pitch.setChecked(True)
+    p.thrust.setValue(2813.3)
+    p.cb_trim_fuel.setChecked(True)
+    pump(0.3)
+    check("time run: the panel shows the fields of the profile and of the propeller", p.g_time.isVisible()
+          and p.thrust.isEnabled() and p.cb_trim_fuel.isEnabled() and not p.t_sweep.isEnabled()
+          and not p.unb.isEnabled() and p.deg_step.isEnabled() and not p.dt.isEnabled())
+    grab(p.form, "mb_07_panel_time.png", "panel with the settings of a time run, turboprop")
+    # ---- the deck of the panel
+    ok, message = T.program_accepts(p.save_deck_dialog(T.OUT + "/turboprop_gui.rdk"))
+    check("Save input deck: the program accepts the deck", ok, message=message)
+    T.check_cancel(p, "Cancel ends the program", after=3.0)
+    # ---- run
+    res, gap, bar = run_panel(p, "turboprop", "mb_08_panel_running.png", after=3.0)
+    check("the GUI answers during the run (20-ms timer: largest gap < 0.5 s) and the progress bar moves", gap < 0.5
+          and any(100 < v < 950 for v in bar) and bar == sorted(bar), largest_gap_s=gap, bar=bar)
+    e = res["end_state"]
+    check("turboprop: trimmed thrust and torque balance at the end of the run",
+          abs(e["propeller:PROP:thrust"] / 2813.3 - 1.0) < 1e-2 and abs(e["speed:HUB"] / 1591.0 - 1.0) < 1e-3,
+          thrust_n=e["propeller:PROP:thrust"], rpm=e["speed:HUB"], trim=res["trim"])
+    d = dock_of(p)
+    for view, channel, name in ((docks.MB_VIEWS[1], "propeller:PROP:thrust", "mb_09_thrust.png"),
+                                (docks.MB_VIEWS[1], "speeds", "mb_10_speeds.png"),
+                                (docks.MB_VIEWS[3], None, "mb_11_end_state.png")):
+        d.select(view, channel)
+        grab(d, name, "dock: %s, %s" % (view, channel or "all quantities"))
+    sizes, lines = T.export_all(d, "turboprop_gui_export")
+    check("export of the time run as JSON, CSV and MAT from the dock", min(sizes.values()) > 1000
+          and len(lines) == 1 + len(res["history"]["t"]), sizes=sizes, lines=len(lines))
+    # ---- stored result
+    d.setFloating(False)
+    doc.save()
+    close(doc)
+    doc = App.openDocument(path)
+    pump(0.5)
+    back = results.stored_result(doc, "MultibodyResult")
+    p = panels.show(panels.MultibodyPanel(doc))
+    pump(0.4)
+    shown = p.show_stored()
+    s = p.settings()
+    check("result and settings stored in the document and read back after reopening", back is not None
+          and back["end_state"]["speed:HUB"] == e["speed:HUB"] and shown is not None and s["t_final"] == 0.5
+          and s["thrust_target"] == 2813.3 and s["trim_pitch"] and s["analysis"] == "time",
+          text=p.text.toPlainText().splitlines()[:4])
+    check("no error from a command", not C.LAST_ERROR, error=dict(C.LAST_ERROR))
+    assert OB.first_of(doc, "RotorDynModel") is not None and mbjobs.PROFILES
+    close(doc)
+
+
+def p400():
+    """(4)"""
+    from rdgui import docks, panels
+    Gui.runCommand("RD_ExampleP400Engine")
+    pump(1.0)
+    doc = App.ActiveDocument
+    save_as(doc, "p400_engine_gui.FCStd")
+    view_shot("mb_12_p400.png", "P400 example with its engine")
+    p = panels.show(panels.MultibodyPanel(doc, "campbell"))
+    pump(0.5)
+    p.rpm0.setValue(0.0)
+    p.rpm1.setValue(100000.0)
+    p.step.setValue(25000.0)
+    p.fmax.setValue(1500.0)
+    p.nmodes.setValue(40)
+    p.nsub.setValue(2)
+    p.threads.setValue(4)
+    res, gap, bar = run_panel(p, "p400_modes")
+    c = res["compare"]
+    check("P400: every lateral mode to 1500 Hz has a mode of the multibody model beside it", c["unpaired"] == 0
+          and c["paired"] > 50 and c["max_rel_df"] < 5e-4, **c)
+    d = dock_of(p)
+    d.select(docks.MB_VIEWS[0])
+    grab(d, "mb_13_p400_modes.png", "dock: modes of the multibody model over those of the lateral model")
+    d.cb_lat.setChecked(True)
+    grab(d, "mb_14_p400_lateral_modes.png", "dock: only the modes with a lateral mode beside them")
+    d.cb_lat.setChecked(False)
+    d.setFloating(False)
+    # ---- fuel cut; library: rigid spool of 3.907e-4 kg m^2, 82,949.96 rpm after 0.1 s
+    p = panels.show(panels.MultibodyPanel(doc, "time"))
+    pump(0.5)
+    p.profile.setCurrentText("fuel cut")
+    p.step_mode.setCurrentText("deg per step")
+    for w, v in ((p.rpm, 98000.0), (p.t_event, 0.01), (p.ramp, 0.001), (p.t_final, 0.1), (p.deg_step, 2.0),
+                 (p.every, 10), (p.end_win, 0.02), (p.threads, 4)):
+        w.setValue(v)
+    res, gap, bar = run_panel(p, "p400_fuel_cut")
+    n = res["history"]["engine:ENG:N"]
+    check("P400: speed after the fuel cut against the gas-path library (the wheels turn against each other by 27 rpm)",
+          abs(n[-1] / 82949.96 - 1.0) < 5e-4 and n[0] == 98000.0, rpm=n[-1])
+    d = dock_of(p)
+    d.select(docks.MB_VIEWS[1], "speeds")
+    grab(d, "mb_17_p400_fuel_cut.png", "dock: speeds after the fuel cut on the flexible rotor")
+    d.setFloating(False)
+    close(doc)
+
+
+def t700():
+    """(5)"""
+    from rdgui import docks, panels
+    Gui.runCommand("RD_ExampleT700Drivetrain")
+    pump(1.0)
+    doc = App.ActiveDocument
+    save_as(doc, "t700_drivetrain_gui.FCStd")
+    view_shot("mb_18_t700_drivetrain.png", "T700 gas path with the dynamometer")
+    p = panels.show(panels.MultibodyPanel(doc, "time"))
+    pump(0.5)
+    p.profile.setCurrentText("reference speed step")
+    p.step_mode.setCurrentText("seconds")
+    for w, v in ((p.step_pct, -0.5), (p.t_event, 0.5), (p.ramp, 0.01), (p.t_final, 6.0), (p.dt, 1e-4), (p.every, 10),
+                 (p.threads, 4)):
+        w.setValue(v)
+    res, gap, bar = run_panel(p, "t700_reference_step")
+    n = res["history"]["speed:DYNO"]
+    check("T700: speed of the dynamometer 5.5 s after the step of the reference speed",
+          abs(n[-1] / 20772.4959 - 1.0) < 1e-6 and abs(n[0] / 20900.0 - 1.0) < 1e-9, rpm=n[-1])
+    d = dock_of(p)
+    d.select(docks.MB_VIEWS[1], "speeds", True)
+    grab(d, "eng_12_t700_reference_step.png", "dock: speeds after the step of the reference speed, in percent")
+    d.setFloating(False)
+    close(doc)
+
+
+def run_up():
+    """(6)"""
+    from rdgui import docks, locations, panels
+    path = locations.test_model("f404_3pt_sfd/f404_3pt_sfd.FCStd")
+    if not os.path.isfile(path):
+        T.note("no test model with a squeeze film damper: the run-up is left out")
+        return
+    doc = App.openDocument(path, True)
+    pump(0.5)
+    save_as(doc, "film_gui.FCStd")
+    p = panels.show(panels.MultibodyPanel(doc, "time"))
+    pump(0.5)
+    for w, v in ((p.profile, "run-up"), (p.method, "fit"), (p.step_mode, "seconds")):
+        w.setCurrentText(v)
+    for w, v in ((p.rpm_start, 0.0), (p.rpm_end, 3000.0), (p.t_sweep, 0.4), (p.bin, 100.0), (p.dt, 5e-5), (p.every, 4),
+                 (p.threads, 4), (p.end_win, 0.05)):
+        w.setValue(v)
+    p.cb_nonlinear.setChecked(True)
+    p.cb_gravity.setChecked(True)
+    p.unb.setText(p.model.unbalances[0].name)
+    pump(0.2)
+    check("run-up: the panel shows its fields", p.rpm_end.isEnabled() and p.method.isEnabled() and p.bin.isEnabled()
+          and not p.t_final.isEnabled() and not p.t_event.isEnabled())
+    res, gap, bar = run_panel(p, "run_up")
+    c = res["curves"]
+    link = next(k for k in res["curve_units"] if k.endswith(":eccentricity"))
+    touch = c[link.replace(":eccentricity", ":contact") + "|contact"]
+    check("run-up from the static equilibrium: curves over the speed, contact of the journal", len(c["rpm"]) > 25
+          and touch[0] == 1.0 and res["static"][link] > 1.0, bins=len(c["rpm"]), link=link, share_of_contact=touch[:3],
+          eccentricity_at_rest=res["static"][link])
+    d = dock_of(p)
+    d.select(docks.MB_VIEWS[2], link)
+    grab(d, "mb_15_eccentricity.png", "dock: eccentricity of the journal over the speed")
+    d.select(docks.MB_VIEWS[2], next(k for k in res["curve_units"] if k.startswith("sensor:")))
+    grab(d, "mb_16_displacement.png", "dock: displacement of a sensor over the speed")
+    d.setFloating(False)
+    close(doc)
+
+
+T.finish((commands, gear_pair, turboprop, p400, t700, run_up))
